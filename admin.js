@@ -21,6 +21,7 @@ const participantsStatus = document.querySelector("#participants-status");
 const participantGroupSummary = document.querySelector("#participants-group-summary");
 const participantsTableBody = document.querySelector("#participants-table-body");
 const refreshParticipantsButton = document.querySelector("#refresh-participants");
+const timeframeFilter = document.querySelector("#timeframe-filter");
 const languageSelect = document.querySelector("#admin-language-select");
 const adminPasswordInput = document.querySelector("#admin-password");
 const ADMIN_TOKEN_KEY = "puppy-admin-session";
@@ -38,7 +39,7 @@ const translations = {
     back: "← Back to Puppy Day",
     eyebrow: "Researcher Tools",
     adminTitle: "Trial Order Admin",
-    adminIntro: "Upload the CSV exported from the <strong>AllVersions</strong> worksheet in Excel. Each version must contain days 1–24; new participants are randomly assigned to one version from the currently active set.",
+    adminIntro: "Upload the CSV exported from the <strong>AllVersions</strong> worksheet in Excel. Each version must contain days 1–24; new participants are balanced within their Short or Long timeframe across active HIT-T, HIT-A, and LIT groups, then randomly assigned a version within their group.",
     warningTitle: "Research test platform:",
     warningText: "Sign in with the researcher password. Before deployment, complete IRB, data-handling, and access reviews; do not enter real participant data without approval.",
     loginTitle: "Researcher Sign In",
@@ -53,7 +54,11 @@ const translations = {
     uploadHelp: "The CSV must contain the columns: version, day, T, A, E, T_label, A_label. In Excel, choose the AllVersions worksheet and save it as a UTF-8 CSV.",
     importButton: "Validate and activate",
     participantsTitle: "Participant Enrollment",
-    participantsHelp: "Shows participants created in this backend. The responses table only shows rows after a participant submits a response for that day.",
+    participantsHelp: "Shows participants created in this backend. Use the timeframe filter to separate Short and Long cohorts. The responses table only shows rows after a participant submits a response for that day.",
+    timeframeFilterLabel: "Study timeframe",
+    timeframeAll: "All timeframes",
+    timeframeShort: "Short (self-paced)",
+    timeframeLong: "Long (one day at a time)",
     refreshParticipants: "Refresh enrollment",
     participantsStatusIdle: "Load enrollment after signing in.",
     responsesTitle: "Participant Responses",
@@ -67,14 +72,17 @@ const translations = {
     orderListLoading: "Reading the local database…",
     noParticipantsLoaded: "No participants loaded yet.",
     noResponsesLoaded: "No responses loaded yet.",
+    noRowsInTimeframe: "No rows match the selected study timeframe.",
     participantsHeadId: "Participant ID",
     participantsHeadName: "Puppy Name",
+    participantsHeadTimeframe: "Study Timeframe",
     participantsHeadEnrolled: "Enrolled At",
     participantsHeadStatus: "Status",
     participantsHeadDays: "Submitted Days",
     participantsHeadVersion: "Assigned Version",
     responsesHeadId: "Participant ID",
     responsesHeadName: "Puppy Name",
+    responsesHeadTimeframe: "Study Timeframe",
     responsesHeadDate: "Date",
     responsesHeadDay: "Day",
     responsesHeadPredMood: "Predicted Mood",
@@ -85,6 +93,12 @@ const translations = {
     responsesHeadA: "A",
     responsesHeadFed: "Fed",
     responsesHeadPlayed: "Played",
+    responsesHeadFoodAffectsE: "Food affects E",
+    responsesHeadFoodE: "Food E level",
+    responsesHeadFoodComparison: "Food with greater effect",
+    responsesHeadActivityAffectsE: "Activity affects E",
+    responsesHeadActivityE: "Activity E level",
+    responsesHeadActivityComparison: "Activity with greater effect",
     loginExpired: "Your sign-in expired. Please sign in again.",
     loggingIn: "Signing in…",
     loginFailed: "Sign-in failed.",
@@ -139,7 +153,7 @@ const translations = {
     back: "← 返回 Puppy Day",
     eyebrow: "研究者工具",
     adminTitle: "Trial Order 管理",
-    adminIntro: "上传 Excel 中 <strong>AllVersions</strong> 工作表另存的 CSV。每个版本必须包含第 1–24 天；新参与者会从当前启用版本组中的一个版本里被随机分配。",
+    adminIntro: "上传 Excel 中 <strong>AllVersions</strong> 工作表另存的 CSV。每个版本必须包含第 1–24 天；新参与者会在各自的短/长时程内，均衡分配到启用的 HIT-T、HIT-A 和 LIT 组，再随机分配该组内的版本。",
     warningTitle: "研究测试平台：",
     warningText: "使用研究者密码登录。部署上线前请完成 IRB、数据处理和访问权限审核；不要在未经批准的情况下录入真实参与者数据。",
     loginTitle: "研究者登录",
@@ -154,7 +168,11 @@ const translations = {
     uploadHelp: "CSV 必须包含列：version、day、T、A、E、T_label、A_label。请在 Excel 中选择 AllVersions 工作表，并另存为 UTF-8 CSV。",
     importButton: "验证并启用",
     participantsTitle: "参与者注册",
-    participantsHelp: "显示在此后台创建的参与者。只有参与者提交当天回答后，回答表中才会出现记录。",
+    participantsHelp: "显示在此后台创建的参与者。使用时程筛选区分短时程和长时程。只有参与者提交当天回答后，回答表中才会出现记录。",
+    timeframeFilterLabel: "研究时程",
+    timeframeAll: "所有时程",
+    timeframeShort: "短时程（自定进度）",
+    timeframeLong: "长时程（每天解锁一天）",
     refreshParticipants: "刷新注册",
     participantsStatusIdle: "登录后加载注册信息。",
     responsesTitle: "参与者回答",
@@ -168,14 +186,17 @@ const translations = {
     orderListLoading: "正在读取本地数据库…",
     noParticipantsLoaded: "尚未加载参与者。",
     noResponsesLoaded: "尚未加载回答。",
+    noRowsInTimeframe: "所选研究时程下没有记录。",
     participantsHeadId: "参与者 ID",
     participantsHeadName: "小狗名称",
+    participantsHeadTimeframe: "研究时程",
     participantsHeadEnrolled: "注册时间",
     participantsHeadStatus: "状态",
     participantsHeadDays: "已提交天数",
     participantsHeadVersion: "分配版本",
     responsesHeadId: "参与者 ID",
     responsesHeadName: "小狗名称",
+    responsesHeadTimeframe: "研究时程",
     responsesHeadDate: "日期",
     responsesHeadDay: "天数",
     responsesHeadPredMood: "预测情绪",
@@ -186,6 +207,12 @@ const translations = {
     responsesHeadA: "A",
     responsesHeadFed: "喂食",
     responsesHeadPlayed: "玩耍",
+    responsesHeadFoodAffectsE: "食物影响 E",
+    responsesHeadFoodE: "食物对应的 E 水平",
+    responsesHeadFoodComparison: "影响更大的食物",
+    responsesHeadActivityAffectsE: "活动影响 E",
+    responsesHeadActivityE: "活动对应的 E 水平",
+    responsesHeadActivityComparison: "影响更大的活动",
     loginExpired: "登录已失效，请重新登录。",
     loggingIn: "正在登录…",
     loginFailed: "登录失败。",
@@ -240,7 +267,7 @@ const translations = {
     back: "← Volver a Puppy Day",
     eyebrow: "Herramientas para investigación",
     adminTitle: "Administración de Trial Orders",
-    adminIntro: "Sube el CSV exportado desde la hoja <strong>AllVersions</strong> de Excel. Cada versión debe incluir los días 1–24; a cada participante nuevo se le asigna aleatoriamente una versión del conjunto activo.",
+    adminIntro: "Sube el CSV exportado desde la hoja <strong>AllVersions</strong> de Excel. Cada versión debe incluir los días 1–24; los participantes nuevos se equilibran dentro de su duración corta o larga entre los grupos activos HIT-T, HIT-A y LIT, y luego reciben una versión aleatoria de su grupo.",
     warningTitle: "Plataforma de prueba de investigación:",
     warningText: "Inicia sesión con la contraseña del investigador. Antes de desplegar, completa las revisiones de IRB, manejo de datos y acceso; no ingreses datos reales de participantes sin aprobación.",
     loginTitle: "Inicio de sesión del investigador",
@@ -255,7 +282,11 @@ const translations = {
     uploadHelp: "El CSV debe incluir las columnas: version, day, T, A, E, T_label, A_label. En Excel, elige la hoja AllVersions y guárdala como CSV UTF-8.",
     importButton: "Validar y activar",
     participantsTitle: "Registro de participantes",
-    participantsHelp: "Muestra los participantes creados en este backend. La tabla de respuestas solo tendrá filas cuando el participante envíe una respuesta para ese día.",
+    participantsHelp: "Muestra los participantes creados en este backend. Usa el filtro de duración para separar las cohortes corta y larga. La tabla de respuestas solo tendrá filas cuando el participante envíe una respuesta para ese día.",
+    timeframeFilterLabel: "Duración del estudio",
+    timeframeAll: "Todas las duraciones",
+    timeframeShort: "Corta (a ritmo propio)",
+    timeframeLong: "Larga (un día a la vez)",
     refreshParticipants: "Actualizar registro",
     participantsStatusIdle: "Carga el registro después de iniciar sesión.",
     responsesTitle: "Respuestas de participantes",
@@ -269,14 +300,17 @@ const translations = {
     orderListLoading: "Leyendo la base de datos local…",
     noParticipantsLoaded: "Todavía no se cargaron participantes.",
     noResponsesLoaded: "Todavía no se cargaron respuestas.",
+    noRowsInTimeframe: "No hay registros para la duración del estudio seleccionada.",
     participantsHeadId: "ID del participante",
     participantsHeadName: "Nombre del cachorro",
+    participantsHeadTimeframe: "Duración del estudio",
     participantsHeadEnrolled: "Fecha de registro",
     participantsHeadStatus: "Estado",
     participantsHeadDays: "Días enviados",
     participantsHeadVersion: "Versión asignada",
     responsesHeadId: "ID del participante",
     responsesHeadName: "Nombre del cachorro",
+    responsesHeadTimeframe: "Duración del estudio",
     responsesHeadDate: "Fecha",
     responsesHeadDay: "Día",
     responsesHeadPredMood: "Ánimo predicho",
@@ -287,6 +321,12 @@ const translations = {
     responsesHeadA: "A",
     responsesHeadFed: "Alimentado",
     responsesHeadPlayed: "Jugó",
+    responsesHeadFoodAffectsE: "La comida afecta E",
+    responsesHeadFoodE: "Nivel E de la comida",
+    responsesHeadFoodComparison: "Alimento con mayor efecto",
+    responsesHeadActivityAffectsE: "La actividad afecta E",
+    responsesHeadActivityE: "Nivel E de la actividad",
+    responsesHeadActivityComparison: "Actividad con mayor efecto",
     loginExpired: "La sesión expiró. Inicia sesión de nuevo.",
     loggingIn: "Iniciando sesión…",
     loginFailed: "No se pudo iniciar sesión.",
@@ -341,6 +381,12 @@ function t(key, vars = {}) {
   const table = translations[currentLanguage] || translations.en;
   return String(table[key] ?? translations.en[key] ?? key).replace(/\{(\w+)\}/g, (_, token) => vars[token] ?? "");
 }
+function timeframeLabel(timeframe) {
+  return timeframe === "SHORT" ? t("timeframeShort") : t("timeframeLong");
+}
+function visibleRows(rows, getTimeframe) {
+  return rows.filter((row) => !timeframeFilter.value || (getTimeframe(row) || "LONG") === timeframeFilter.value);
+}
 function setText(id, value) {
   const element = document.querySelector(`#${id}`);
   if (element) element.textContent = value;
@@ -363,8 +409,9 @@ function statusLabel(status) {
   return status || "";
 }
 function groupLabel(value) {
-  if (value === "TREATMENT") return currentLanguage === "zh" ? "Treatment 组" : currentLanguage === "es" ? "Tratamiento" : "Treatment";
-  if (value === "CONTROL") return currentLanguage === "zh" ? "Control 组" : currentLanguage === "es" ? "Control" : "Control";
+  if (value === "HIT_T") return currentLanguage === "zh" ? "HIT-T（治疗组 1）" : currentLanguage === "es" ? "HIT-T (Tratamiento 1)" : "HIT-T (Treatment 1)";
+  if (value === "HIT_A") return currentLanguage === "zh" ? "HIT-A（治疗组 2）" : currentLanguage === "es" ? "HIT-A (Tratamiento 2)" : "HIT-A (Treatment 2)";
+  if (value === "LIT") return currentLanguage === "zh" ? "LIT（对照组）" : currentLanguage === "es" ? "LIT (Control)" : "LIT (Control)";
   return t("unassigned");
 }
 function groupFieldLabel() {
@@ -374,11 +421,11 @@ function participantGroupHeader() {
   return currentLanguage === "zh" ? "分组" : currentLanguage === "es" ? "Grupo asignado" : "Assigned Group";
 }
 function participantCountLabel(group) {
-  if (group === "TREATMENT") return currentLanguage === "zh" ? "Treatment 人数" : currentLanguage === "es" ? "Participantes en tratamiento" : "Treatment Count";
-  return currentLanguage === "zh" ? "Control 人数" : currentLanguage === "es" ? "Participantes en control" : "Control Count";
+  const label = groupLabel(group);
+  return currentLanguage === "zh" ? `${label} 人数` : currentLanguage === "es" ? `Participantes: ${label}` : `${label} Count`;
 }
 function participantDifferenceLabel() {
-  return currentLanguage === "zh" ? "组间差值" : currentLanguage === "es" ? "Diferencia entre grupos" : "Group Difference";
+  return currentLanguage === "zh" ? "组间人数差距" : currentLanguage === "es" ? "Diferencia entre grupos" : "Group count range";
 }
 function participantDifferenceNote(diff) {
   if (diff === 0) return currentLanguage === "zh" ? "目前完全平衡" : currentLanguage === "es" ? "Actualmente equilibrado" : "Currently balanced";
@@ -426,12 +473,17 @@ function applyTranslations(previousLanguage = null) {
   setText("order-name-label", t("orderNameLabel"));
   setText("order-category-label", t("orderCategoryLabel"));
   setText("order-group-label", groupFieldLabel());
-  setText("order-group-treatment", groupLabel("TREATMENT"));
-  setText("order-group-control", groupLabel("CONTROL"));
+  setText("order-group-hit-t", groupLabel("HIT_T"));
+  setText("order-group-hit-a", groupLabel("HIT_A"));
+  setText("order-group-lit", groupLabel("LIT"));
   setText("upload-help", t("uploadHelp"));
   setText("import-order", t("importButton"));
   setText("participants-title", t("participantsTitle"));
   setText("participants-help", t("participantsHelp"));
+  setText("timeframe-filter-label", t("timeframeFilterLabel"));
+  setText("timeframe-filter-all", t("timeframeAll"));
+  setText("timeframe-filter-short", t("timeframeShort"));
+  setText("timeframe-filter-long", t("timeframeLong"));
   setText("refresh-participants", t("refreshParticipants"));
   setText("responses-title", t("responsesTitle"));
   setText("responses-help", t("responsesHelp"));
@@ -441,6 +493,7 @@ function applyTranslations(previousLanguage = null) {
   setText("order-category-filter-label", t("orderCategoryFilterLabel"));
   setText("participants-head-id", t("participantsHeadId"));
   setText("participants-head-name", t("participantsHeadName"));
+  setText("participants-head-timeframe", t("participantsHeadTimeframe"));
   setText("participants-head-enrolled", t("participantsHeadEnrolled"));
   setText("participants-head-status", t("participantsHeadStatus"));
   setText("participants-head-days", t("participantsHeadDays"));
@@ -448,6 +501,7 @@ function applyTranslations(previousLanguage = null) {
   setText("participants-head-version", t("participantsHeadVersion"));
   setText("responses-head-id", t("responsesHeadId"));
   setText("responses-head-name", t("responsesHeadName"));
+  setText("responses-head-timeframe", t("responsesHeadTimeframe"));
   setText("responses-head-group", responseGroupHeader());
   setText("responses-head-version", responseVersionHeader());
   setText("responses-head-date", t("responsesHeadDate"));
@@ -460,6 +514,12 @@ function applyTranslations(previousLanguage = null) {
   setText("responses-head-a", t("responsesHeadA"));
   setText("responses-head-fed", t("responsesHeadFed"));
   setText("responses-head-played", t("responsesHeadPlayed"));
+  setText("responses-head-food-affects-e", t("responsesHeadFoodAffectsE"));
+  setText("responses-head-food-e", t("responsesHeadFoodE"));
+  setText("responses-head-food-comparison", t("responsesHeadFoodComparison"));
+  setText("responses-head-activity-affects-e", t("responsesHeadActivityAffectsE"));
+  setText("responses-head-activity-e", t("responsesHeadActivityE"));
+  setText("responses-head-activity-comparison", t("responsesHeadActivityComparison"));
   adminPasswordInput.setAttribute("aria-label", t("passwordLabel"));
   categoryInput.placeholder = t("orderCategoryPlaceholder");
 
@@ -472,8 +532,8 @@ function applyTranslations(previousLanguage = null) {
     participantsStatus.textContent = t("participantsStatusIdle");
     responsesStatus.textContent = t("responsesStatusIdle");
   }
-  if (!savedParticipants.length && !sessionStorage.getItem(ADMIN_TOKEN_KEY)) participantsTableBody.innerHTML = `<tr><td colspan="7">${escapeText(t("noParticipantsLoaded"))}</td></tr>`;
-  if (!savedResponses.length && !sessionStorage.getItem(ADMIN_TOKEN_KEY)) responsesTableBody.innerHTML = `<tr><td colspan="14">${escapeText(t("noResponsesLoaded"))}</td></tr>`;
+  if (!savedParticipants.length && !sessionStorage.getItem(ADMIN_TOKEN_KEY)) participantsTableBody.innerHTML = `<tr><td colspan="8">${escapeText(t("noParticipantsLoaded"))}</td></tr>`;
+  if (!savedResponses.length && !sessionStorage.getItem(ADMIN_TOKEN_KEY)) responsesTableBody.innerHTML = `<tr><td colspan="21">${escapeText(t("noResponsesLoaded"))}</td></tr>`;
   refreshCategoryFilter();
   renderOrders();
   renderResponses();
@@ -533,6 +593,11 @@ document.querySelector("#admin-logout").addEventListener("click", () => {
 refreshResponsesButton.addEventListener("click", loadResponses);
 refreshParticipantsButton.addEventListener("click", loadParticipants);
 exportResponsesButton.addEventListener("click", exportResponsesCsv);
+timeframeFilter.addEventListener("change", () => {
+  renderParticipants();
+  renderResponses();
+  exportResponsesButton.disabled = visibleRows(savedResponses, (row) => row.participant?.timeframe).length === 0;
+});
 
 fileInput.addEventListener("change", async () => {
   parsedOrder = null;
@@ -671,7 +736,7 @@ async function loadResponses() {
     savedResponses = rows;
     renderResponses();
     responsesStatus.textContent = rows.length ? t("loadedResponses", { count: rows.length }) : t("noSubmittedResponses");
-    exportResponsesButton.disabled = rows.length === 0;
+    exportResponsesButton.disabled = visibleRows(savedResponses, (row) => row.participant?.timeframe).length === 0;
   } catch (error) {
     responsesStatus.textContent = error.message;
     responsesStatus.className = "admin-status is-error";
@@ -701,22 +766,19 @@ async function loadParticipants() {
 }
 
 function renderParticipantGroupSummary() {
-  const counts = savedParticipants.reduce((summary, row) => {
+  const counts = visibleRows(savedParticipants, (row) => row.timeframe).reduce((summary, row) => {
     const group = effectiveAssignedGroup(row);
-    if (group === "TREATMENT") summary.treatment += 1;
-    if (group === "CONTROL") summary.control += 1;
+    if (Object.prototype.hasOwnProperty.call(summary, group)) summary[group] += 1;
     return summary;
-  }, { treatment: 0, control: 0 });
-  const diff = Math.abs(counts.treatment - counts.control);
+  }, { HIT_T: 0, HIT_A: 0, LIT: 0 });
+  const activeGroups = new Set(savedOrders.filter((set) => set.active).map((set) => set.assignmentGroup));
+  const groupCounts = (activeGroups.size ? [...activeGroups] : Object.keys(counts)).map((group) => counts[group]);
+  const diff = Math.max(...groupCounts) - Math.min(...groupCounts);
   participantGroupSummary.innerHTML = `
-    <div class="group-summary-card">
-      <span class="group-summary-label">${escapeText(participantCountLabel("TREATMENT"))}</span>
-      <span class="group-summary-value">${counts.treatment}</span>
-    </div>
-    <div class="group-summary-card">
-      <span class="group-summary-label">${escapeText(participantCountLabel("CONTROL"))}</span>
-      <span class="group-summary-value">${counts.control}</span>
-    </div>
+    ${Object.entries(counts).map(([group, count]) => `<div class="group-summary-card">
+      <span class="group-summary-label">${escapeText(participantCountLabel(group))}</span>
+      <span class="group-summary-value">${count}</span>
+    </div>`).join("")}
     <div class="group-summary-card">
       <span class="group-summary-label">${escapeText(participantDifferenceLabel())}</span>
       <span class="group-summary-value">${diff}</span>
@@ -726,13 +788,15 @@ function renderParticipantGroupSummary() {
 
 function renderParticipants() {
   renderParticipantGroupSummary();
-  if (!savedParticipants.length) {
-    participantsTableBody.innerHTML = `<tr><td colspan="7">${escapeText(sessionStorage.getItem(ADMIN_TOKEN_KEY) ? t("noParticipantsInDb") : t("noParticipantsLoaded"))}</td></tr>`;
+  const rows = visibleRows(savedParticipants, (row) => row.timeframe);
+  if (!rows.length) {
+    participantsTableBody.innerHTML = `<tr><td colspan="8">${escapeText(savedParticipants.length ? t("noRowsInTimeframe") : sessionStorage.getItem(ADMIN_TOKEN_KEY) ? t("noParticipantsInDb") : t("noParticipantsLoaded"))}</td></tr>`;
     return;
   }
-  participantsTableBody.innerHTML = savedParticipants.map(row => `<tr>
+  participantsTableBody.innerHTML = rows.map(row => `<tr>
     <td><code>${escapeText(row.id)}</code></td>
     <td>${escapeText(row.puppyName)}</td>
+    <td>${escapeText(timeframeLabel(row.timeframe))}</td>
     <td>${escapeText(new Date(row.enrolledAt).toLocaleString(currentLocale()))}</td>
     <td>${escapeText(statusLabel(row.status))}</td>
     <td>${escapeText(row.responseCount)}</td>
@@ -742,13 +806,15 @@ function renderParticipants() {
 }
 
 function renderResponses() {
-  if (!savedResponses.length) {
-    responsesTableBody.innerHTML = `<tr><td colspan="14">${escapeText(sessionStorage.getItem(ADMIN_TOKEN_KEY) ? t("noResponseRows") : t("noResponsesLoaded"))}</td></tr>`;
+  const rows = visibleRows(savedResponses, (row) => row.participant?.timeframe);
+  if (!rows.length) {
+    responsesTableBody.innerHTML = `<tr><td colspan="21">${escapeText(savedResponses.length ? t("noRowsInTimeframe") : sessionStorage.getItem(ADMIN_TOKEN_KEY) ? t("noResponseRows") : t("noResponsesLoaded"))}</td></tr>`;
     return;
   }
-  responsesTableBody.innerHTML = savedResponses.map(row => `<tr>
+  responsesTableBody.innerHTML = rows.map(row => `<tr>
     <td><code>${escapeText(row.participantId)}</code></td>
     <td>${escapeText(row.participant?.puppyName || "")}</td>
+    <td>${escapeText(timeframeLabel(row.participant?.timeframe))}</td>
     <td>${escapeText(groupLabel(effectiveAssignedGroup(row)))}</td>
     <td>${escapeText(row.participant?.assignedVersion?.code || "")}</td>
     <td>${escapeText(String(row.studyDate || "").slice(0, 10))}</td>
@@ -759,6 +825,12 @@ function renderResponses() {
     <td>${escapeText(row.actualEScore ?? "")}</td>
     <td>${escapeText(row.tValue ?? "")}</td>
     <td>${escapeText(row.aValue ?? "")}</td>
+    <td>${row.foodAffectsE === null || row.foodAffectsE === undefined ? "" : escapeText(row.foodAffectsE ? t("yes") : t("no"))}</td>
+    <td>${escapeText(row.foodEScore ?? "")}</td>
+    <td>${escapeText(row.foodComparisonLabel ?? "")}</td>
+    <td>${row.activityAffectsE === null || row.activityAffectsE === undefined ? "" : escapeText(row.activityAffectsE ? t("yes") : t("no"))}</td>
+    <td>${escapeText(row.activityEScore ?? "")}</td>
+    <td>${escapeText(row.activityComparisonLabel ?? "")}</td>
     <td>${row.fed ? escapeText(t("yes")) : escapeText(t("no"))}</td>
     <td>${row.played ? escapeText(t("yes")) : escapeText(t("no"))}</td>
   </tr>`).join("");
@@ -766,22 +838,26 @@ function renderResponses() {
 
 function exportResponsesCsv() {
   const columns = [
-    ["participantId", "Participant ID"], ["puppyName", "Puppy name"], ["assignedGroup", "Assigned group"], ["assignedVersion", "Assigned version"], ["studyDate", "Study date"],
+    ["participantId", "Participant ID"], ["puppyName", "Puppy name"], ["timeframe", "Study timeframe"], ["assignedGroup", "Assigned group"], ["assignedVersion", "Assigned version"], ["studyDate", "Study date"],
     ["studyDay", "Study day"], ["moodPrediction", "Predicted mood"], ["actualMood", "Actual mood"],
     ["predictedEScore", "Predicted E"], ["actualEScore", "Actual E"], ["tValue", "T"], ["aValue", "A"],
+    ["foodAffectsE", "Food affects E"], ["foodEScore", "Food E level"], ["foodComparisonLabel", "Food with greater effect"],
+    ["activityAffectsE", "Activity affects E"], ["activityEScore", "Activity E level"], ["activityComparisonLabel", "Activity with greater effect"],
     ["tLabel", "T label"], ["aLabel", "A label"], ["fed", "Fed"], ["played", "Played"],
     ["foodDurationMs", "Food interaction duration (ms)"], ["activityDurationMs", "Activity interaction duration (ms)"],
     ["createdAt", "Submitted at"]
   ];
   const csvCell = value => `"${String(value ?? "").replaceAll('"', '""')}"`;
   const lines = [columns.map(([, label]) => csvCell(label)).join(",")];
-  for (const row of savedResponses) {
+  for (const row of visibleRows(savedResponses, (row) => row.participant?.timeframe)) {
     const values = columns.map(([key]) => {
       if (key === "puppyName") return row.participant?.puppyName;
-      if (key === "assignedGroup") return effectiveAssignedGroup(row) || "";
+      if (key === "timeframe") return timeframeLabel(row.participant?.timeframe);
+      if (key === "assignedGroup") return groupLabel(effectiveAssignedGroup(row)) === t("unassigned") ? "" : groupLabel(effectiveAssignedGroup(row));
       if (key === "assignedVersion") return row.participant?.assignedVersion?.code || "";
       if (key === "fed") return row.fed ? "true" : "false";
       if (key === "played") return row.played ? "true" : "false";
+      if (key === "foodAffectsE" || key === "activityAffectsE") return row[key] == null ? "" : String(row[key]);
       return row[key];
     });
     lines.push(values.map(csvCell).join(","));

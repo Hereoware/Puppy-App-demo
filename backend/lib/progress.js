@@ -8,8 +8,10 @@
 //   - marks the participant COMPLETED after the last trial
 // Calling it again changes nothing, so it is safe to call often.
 //
-// Quick test mode (PUPPY_STUDY_DAY_MINUTES below 1440): no opening times, no
-// deadline, no missed days; the next trial is available as soon as one is done.
+// Quick mode: no opening times, no deadline, no missed days, no reminders; the
+// next trial is available as soon as one is done. It applies to SHORT-timeframe
+// participants. Participants without a timeframe (older records) fall back to
+// PUPPY_STUDY_DAY_MINUTES below 1440. LONG participants always use daily mode.
 // =============================================================================
 
 import * as settings from "../study-settings.js";
@@ -30,7 +32,14 @@ export function isQuickTestMode(env = process.env) {
   return parseStudyDayMinutes(env.PUPPY_STUDY_DAY_MINUTES) < DEFAULT_STUDY_DAY_MINUTES;
 }
 
-/** The settings the app needs (no secrets). */
+/** SHORT timeframe = quick mode, LONG = daily mode; no timeframe = the env setting. */
+export function isQuickParticipant(participant, env = process.env) {
+  if (participant?.timeframe === "SHORT") return true;
+  if (participant?.timeframe === "LONG") return false;
+  return isQuickTestMode(env);
+}
+
+/** The settings the app needs (no secrets). `mode` is the default for participants without a timeframe. */
 export function publicStudySettings() {
   return {
     mode: isQuickTestMode() ? "quick" : "daily",
@@ -57,7 +66,7 @@ export async function getProgress(participantOrId, { now = new Date(), client = 
 
   const timeZone = participant.timeZone || DEFAULT_TIME_ZONE;
   const { date: today, minutes: nowMinutes } = localDateAndMinutes(now, timeZone);
-  const quick = isQuickTestMode();
+  const quick = isQuickParticipant(participant);
   const enrolledDate = localDateAndMinutes(participant.enrolledAt, timeZone).date;
   const firstStudyDate = quick ? enrolledDate : addDays(enrolledDate, settings.FIRST_STUDY_DAY_OFFSET);
   const deadlineMinutes = parseClock(settings.DAILY_DEADLINE);

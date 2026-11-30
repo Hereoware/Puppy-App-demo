@@ -5,8 +5,12 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { bearerSession, issueSession, requireAdmin, requireParticipant } from "./lib/auth.js";
+import { saveScheduledResponse } from "./lib/scheduled-response-store.js";
 import { prisma } from "./lib/prisma.js";
+import { importedTrialSchema, responseSchema } from "./lib/response-schema.js";
+import { chooseBalancedStudyGroup, STUDY_GROUPS } from "./lib/study-groups.js";
 import { dateInZone, studyScheduleForParticipant } from "./lib/study-schedule.js";
+import { isSurveyDay, trialChoiceOptions } from "../study-days.mjs";
 import { getProgress, publicStudySettings, whyTrialUnavailable } from "./lib/progress.js";
 import * as studySettings from "./study-settings.js";
 import reminderRoutes from "./reminders/routes.js";
@@ -33,7 +37,7 @@ app.use(express.json({ limit: "2mb" }));
 // Serve only the app's public files. Do not expose backend source, .env, or node_modules.
 app.get("/", (_request, response) => response.sendFile(path.join(projectRoot, "index.html")));
 app.get("/admin", (_request, response) => response.sendFile(path.join(projectRoot, "admin.html")));
-for (const filename of ["app.js", "admin.js", "trial-order-parser.mjs", "styles.css", "firebase-config.js", "firebase-data.js", "manifest.webmanifest", "service-worker.js"]) {
+for (const filename of ["app.js", "admin.js", "trial-order-parser.mjs", "study-days.mjs", "participant-schedule.mjs", "styles.css", "firebase-config.js", "firebase-data.js", "manifest.webmanifest", "manifest-short.webmanifest", "service-worker.js"]) {
   app.get(`/${filename}`, (_request, response) => response.sendFile(path.join(projectRoot, filename)));
 }
 app.use("/icons", express.static(path.join(projectRoot, "icons"), { dotfiles: "deny", index: false }));
@@ -47,6 +51,7 @@ app.use("/api", (_request, response, next) => {
 const participantSchema = z.object({
   participantId: z.string().min(1).max(40).optional(),
   puppyName: z.string().trim().min(1).max(24),
+  timeframe: z.enum(["SHORT", "LONG"]).optional(),
   // Optional contact details for reminders (US numbers, 10 digits after removing punctuation).
   phoneNumber: z.string().trim().max(30).optional(),
   smsConsent: z.boolean().optional()
@@ -60,28 +65,7 @@ const taskCompletionSchema = z.object({
 });
 const recoverySchema = z.object({ recoveryCode: z.string().trim().min(8).max(80) });
 const recoveryCodeUpdateSchema = z.object({ participantId: z.string().min(1).max(40), recoveryCode: z.string().trim().min(8).max(80).optional() });
-const responseSchema = z.object({
-  participantId: z.string().min(1).max(40),
-  studyDay: z.number().int().min(1).max(24),
-  studyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  moodPrediction: z.enum(["HAPPY", "SAD"]).optional(),
-  actualMood: z.enum(["HAPPY", "SAD"]).optional(),
-  predictedEScore: z.number().int().min(-1).max(10).optional(),
-  interactions: z.object({ fed: z.boolean(), played: z.boolean(), foodDurationMs: z.number().int().min(0).max(60000).optional(), activityDurationMs: z.number().int().min(0).max(60000).optional() }),
-  requestId: z.string().min(8).max(80)
-}).refine((value) => value.predictedEScore !== undefined || value.moodPrediction !== undefined, {
-  message: "A prediction is required."
-});
-
-const studyGroupSchema = z.enum(["TREATMENT", "CONTROL"]);
-const importedTrialSchema = z.object({
-  day: z.number().int().min(1).max(24),
-  t: z.number().int().min(0).max(1),
-  a: z.number().int().min(0).max(1),
-  e: z.number().int().min(-1).max(10),
-  tLabel: z.string().trim().min(1).max(80),
-  aLabel: z.string().trim().min(1).max(80)
-});
+const studyGroupSchema = z.enum(STUDY_GROUPS);
 const trialOrderImportSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.string().trim().min(1).max(80).default("Uncategorized"),
@@ -152,6 +136,22 @@ function recoveryDigest(code) {
 }
 function newRecoveryCode() {
   return randomBytes(16).toString("hex").toUpperCase().match(/.{1,4}/g).join("-");
+}
+function dateOnly(value) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+// The study day ("trial number") comes from getProgress(): a missed day repeats
+// the same trial instead of skipping it, and SHORT participants advance as soon
+// as a trial is saved. `progress` is included for the reminder-aware endpoints.
+async function participantStudySchedule(participant) {
+  const progress = await getProgress(participant);
+  const schedule = studyScheduleForParticipant(participant, { completedStudyDays: progress.completedTrials });
+  return {
+    ...schedule,
+    currentStudyDay: progress.trialNumber,
+    currentStudyDate: progress.studyDate,
+    progress
+  };
 }
 
 app.post("/api/admin/login", limitAdminLogin, (request, response) => {
@@ -257,29 +257,16 @@ async function activeTrialSetsByGroup(client = prisma) {
   }
   return byGroup;
 }
-async function chooseBalancedAssignment(client = prisma) {
+async function chooseBalancedAssignment(timeframe = "LONG", client = prisma) {
   const activeSets = await activeTrialSetsByGroup(client);
-  const treatmentSet = activeSets.get("TREATMENT");
-  const controlSet = activeSets.get("CONTROL");
-  if (!treatmentSet && !controlSet) return null;
-  if (!treatmentSet) {
-    const version = pickRandomVersion(controlSet.versions);
-    return { assignedGroup: "CONTROL", assignedVersionId: version.id, assignedVersionCode: version.code };
-  }
-  if (!controlSet) {
-    const version = pickRandomVersion(treatmentSet.versions);
-    return { assignedGroup: "TREATMENT", assignedVersionId: version.id, assignedVersionCode: version.code };
-  }
+  if (!activeSets.size) return null;
   const counts = await client.participant.groupBy({
     by: ["assignedGroup"],
     _count: { _all: true },
-    where: { assignedGroup: { in: ["TREATMENT", "CONTROL"] } }
+    where: { timeframe, assignedGroup: { in: [...activeSets.keys()] } }
   });
-  const treatmentCount = counts.find((item) => item.assignedGroup === "TREATMENT")?._count._all || 0;
-  const controlCount = counts.find((item) => item.assignedGroup === "CONTROL")?._count._all || 0;
-  const assignedGroup = treatmentCount === controlCount
-    ? (randomInt(2) === 0 ? "TREATMENT" : "CONTROL")
-    : treatmentCount < controlCount ? "TREATMENT" : "CONTROL";
+  const participantCounts = new Map(counts.map((item) => [item.assignedGroup, item._count._all]));
+  const assignedGroup = chooseBalancedStudyGroup(new Set(activeSets.keys()), participantCounts, randomInt);
   const set = activeSets.get(assignedGroup);
   const version = pickRandomVersion(set.versions);
   return { assignedGroup, assignedVersionId: version.id, assignedVersionCode: version.code };
@@ -298,7 +285,7 @@ async function hydrateParticipantAssignment(participant, client = prisma) {
     }
     return participant;
   }
-  const assignment = await chooseBalancedAssignment(client);
+  const assignment = await chooseBalancedAssignment(participant.timeframe || "LONG", client);
   if (!assignment) return null;
   return client.participant.update({
     where: { id: participant.id },
@@ -321,10 +308,12 @@ async function readParticipantAssignment(participant) {
 app.post("/api/participants", limitEnrollment, async (request, response) => {
   const parsed = participantSchema.safeParse(request.body);
   if (!parsed.success) {
+    const invalidTimeframe = parsed.error.issues.some((issue) => issue.path[0] === "timeframe");
     const contactProblem = parsed.error.issues.find((issue) => /phone/i.test(issue.message));
-    return response.status(400).json({ error: contactProblem?.message || "Enter a puppy name between 1 and 24 characters." });
+    return response.status(400).json({ error: invalidTimeframe ? "Choose either the Short or Long study timeframe." : contactProblem?.message || "Enter a puppy name between 1 and 24 characters." });
   }
   const requestedId = parsed.data.participantId;
+  const timeframe = parsed.data.timeframe || (request.query.timeframe === "short" ? "SHORT" : "LONG");
   const session = bearerSession(request);
   if (requestedId && !session && !localTrialCaptureEnabled) return response.status(401).json({ error: "Restore this participant with its recovery code." });
   if (requestedId && session && session.role !== "participant") return response.status(403).json({ error: "A participant session is required to resume this account." });
@@ -339,23 +328,25 @@ app.post("/api/participants", limitEnrollment, async (request, response) => {
     participant = await prisma.participant.findUnique({ where: { id: requestedId } });
     if (participant) participant = await prisma.participant.update({ where: { id: requestedId }, data: { puppyName: parsed.data.puppyName } });
     else {
-      const assignment = await chooseBalancedAssignment();
-      if (!assignment) return response.status(409).json({ error: "No active treatment/control trial order is available. Import one from the researcher page first." });
+      const assignment = await chooseBalancedAssignment(timeframe);
+      if (!assignment) return response.status(409).json({ error: "No active study-group trial order is available. Import one from the researcher page first." });
       participant = await prisma.participant.create({
         data: {
           id: requestedId,
           puppyName: parsed.data.puppyName,
+          timeframe,
           assignedGroup: assignment.assignedGroup,
           assignedVersionId: assignment.assignedVersionId
         }
       });
     }
   } else {
-    const assignment = await chooseBalancedAssignment();
-    if (!assignment) return response.status(409).json({ error: "No active treatment/control trial order is available. Import one from the researcher page first." });
+    const assignment = await chooseBalancedAssignment(timeframe);
+    if (!assignment) return response.status(409).json({ error: "No active study-group trial order is available. Import one from the researcher page first." });
     participant = await prisma.participant.create({
       data: {
         puppyName: parsed.data.puppyName,
+        timeframe,
         assignedGroup: assignment.assignedGroup,
         assignedVersionId: assignment.assignedVersionId
       }
@@ -363,7 +354,7 @@ app.post("/api/participants", limitEnrollment, async (request, response) => {
   }
 
   participant = await hydrateParticipantAssignment(participant);
-  if (!participant?.assignedVersionId) return response.status(409).json({ error: "No active treatment/control trial order is available. Import one from the researcher page first." });
+  if (!participant?.assignedVersionId) return response.status(409).json({ error: "No active study-group trial order is available. Import one from the researcher page first." });
   if (parsed.data.phoneNumber !== undefined || parsed.data.smsConsent !== undefined) {
     const consent = Boolean(parsed.data.smsConsent);
     const contact = { phoneNumber: parsed.data.phoneNumber ?? null, smsConsent: consent, smsConsentAt: consent ? new Date() : null };
@@ -375,18 +366,31 @@ app.post("/api/participants", limitEnrollment, async (request, response) => {
     participant = await prisma.participant.update({ where: { id: participant.id }, data: { recoveryCodeDigest: recoveryDigest(recoveryCode) } });
   }
   const assignment = await readParticipantAssignment(participant);
-  const schedule = studyScheduleForParticipant(participant);
+  const schedule = await participantStudySchedule(participant);
+  const savedToday = schedule.currentStudyDay <= 24
+    ? await prisma.dailyResponse.findUnique({
+      where: { participantId_studyDay: { participantId: participant.id, studyDay: schedule.currentStudyDay } },
+      select: { studyDate: true }
+    })
+    : null;
+  const completedToday = Boolean(savedToday && dateOnly(savedToday.studyDate) === schedule.currentStudyDate);
   response.status(201).json({
     participantId: participant.id,
     puppyName: participant.puppyName,
+    timeframe: participant.timeframe || "LONG",
     assignedGroup: assignment.assignedGroup,
     assignedVersion: assignment.assignedVersion,
     enrolledDate: dateInZone(participant.enrolledAt, participant.timeZone),
     enrolledAt: participant.enrolledAt.toISOString(),
     studyDayMinutes: schedule.studyDayMinutes,
+    currentStudyDay: schedule.currentStudyDay,
+    currentStudyDate: schedule.currentStudyDate,
+    completedToday,
+    completedDate: completedToday ? schedule.currentStudyDate : null,
+    completedStudyDay: completedToday ? schedule.currentStudyDay : null,
     token: issueSession("participant", participant.id),
     recoveryCode,
-    progress: await getProgress(participant.id)
+    progress: schedule.progress
   });
 });
 
@@ -398,10 +402,36 @@ app.post("/api/participants/recover", limitRecovery, async (request, response) =
   const recoveryCode = newRecoveryCode();
   const rotated = await prisma.participant.updateMany({ where: { id: participant.id, recoveryCodeDigest: recoveryDigest(parsed.data.recoveryCode) }, data: { recoveryCodeDigest: recoveryDigest(recoveryCode) } });
   if (rotated.count !== 1) return response.status(404).json({ error: "Recovery code not recognized." });
-  const schedule = studyScheduleForParticipant(participant);
-  const progress = await getProgress(participant);
+  const schedule = await participantStudySchedule(participant);
+  const today = schedule.currentStudyDate;
+  const currentDay = schedule.currentStudyDay;
+  const savedToday = currentDay <= 24 ? await prisma.dailyResponse.findUnique({ where: { participantId_studyDay: { participantId: participant.id, studyDay: currentDay } }, select: { studyDate: true } }) : null;
+  const completedToday = Boolean(savedToday && dateOnly(savedToday.studyDate) === today);
   const assignment = await readParticipantAssignment(participant);
-  response.json({ participantId: participant.id, puppyName: participant.puppyName, assignedGroup: assignment.assignedGroup, assignedVersion: assignment.assignedVersion, enrolledDate: dateInZone(participant.enrolledAt, participant.timeZone), enrolledAt: participant.enrolledAt.toISOString(), studyDayMinutes: schedule.studyDayMinutes, token: issueSession("participant", participant.id), recoveryCode, completedToday: progress.completedToday, completedDate: progress.completedToday ? progress.studyDate : null, completedStudyDay: progress.completedToday ? progress.trialNumber : null, progress });
+  response.json({ participantId: participant.id, puppyName: participant.puppyName, timeframe: participant.timeframe || "LONG", assignedGroup: assignment.assignedGroup, assignedVersion: assignment.assignedVersion, enrolledDate: dateInZone(participant.enrolledAt, participant.timeZone), enrolledAt: participant.enrolledAt.toISOString(), studyDayMinutes: schedule.studyDayMinutes, currentStudyDay: schedule.currentStudyDay, currentStudyDate: schedule.currentStudyDate, token: issueSession("participant", participant.id), recoveryCode, completedToday, completedDate: completedToday ? today : null, completedStudyDay: completedToday ? currentDay : null, progress: schedule.progress });
+});
+
+app.get("/api/participants/:participantId/schedule", async (request, response) => {
+  if (!requireParticipant(request, response, request.params.participantId)) return;
+  const participant = await prisma.participant.findUnique({ where: { id: request.params.participantId } });
+  if (!participant || participant.status !== "ACTIVE") return response.status(404).json({ error: "Participant was not found." });
+
+  const schedule = await participantStudySchedule(participant);
+  const savedToday = schedule.currentStudyDay <= 24
+    ? await prisma.dailyResponse.findUnique({
+      where: { participantId_studyDay: { participantId: participant.id, studyDay: schedule.currentStudyDay } },
+      select: { studyDate: true }
+    })
+    : null;
+  const completedToday = Boolean(savedToday && dateOnly(savedToday.studyDate) === schedule.currentStudyDate);
+  response.json({
+    timeframe: schedule.timeframe,
+    currentStudyDay: schedule.currentStudyDay,
+    currentStudyDate: schedule.currentStudyDate,
+    studyDayMinutes: schedule.studyDayMinutes,
+    completedToday,
+    progress: schedule.progress
+  });
 });
 
 app.post("/api/participants/recovery-code", async (request, response) => {
@@ -423,77 +453,112 @@ app.get("/api/participants/:participantId/trials/:studyDay", async (request, res
     include: { assignedVersion: true }
   });
   if (!participant || participant.status !== "ACTIVE") return response.status(404).json({ error: "Participant was not found." });
-  const schedule = studyScheduleForParticipant(participant);
-  const progress = await getProgress(participant);
+  const schedule = await participantStudySchedule(participant);
+  const progress = schedule.progress;
   const unavailable = whyTrialUnavailable(progress, day);
   if (unavailable) return response.status(409).json({ error: unavailable, progress });
   const trial = Array.isArray(participant.assignedVersion?.trials)
     ? participant.assignedVersion.trials.find((item) => item.day === day)
     : null;
   if (!trial) return response.status(409).json({ error: "No assigned trial is available for this day." });
-  response.json({ assignedVersion: participant.assignedVersion.code, studyDate: progress.studyDate, studyDayMinutes: schedule.studyDayMinutes, ...trial });
+  if (!Number.isInteger(trial.e) || trial.e < 0 || trial.e > 12) {
+    return response.status(409).json({ error: "The assigned trial contains an E value outside 0–12. The researcher must update this trial order." });
+  }
+  const versionTrials = participant.assignedVersion.trials;
+  const foodOptions = trialChoiceOptions(versionTrials, "t", "tLabel");
+  const activityOptions = trialChoiceOptions(versionTrials, "a", "aLabel");
+  if (isSurveyDay(day) && (foodOptions.length !== 2 || activityOptions.length !== 2)) {
+    return response.status(409).json({ error: "This study version does not contain both labeled food and activity options required for the questionnaire." });
+  }
+  response.json({
+    assignedVersion: participant.assignedVersion.code,
+    studyDate: schedule.currentStudyDate,
+    studyDayMinutes: schedule.studyDayMinutes,
+    ...trial,
+    ...(isSurveyDay(day) ? { foodOptions, activityOptions } : {})
+  });
 });
 
 app.post("/api/responses", async (request, response) => {
   const parsed = responseSchema.safeParse(request.body);
-  if (!parsed.success) return response.status(400).json({ error: "The trial response is incomplete or invalid." });
+  if (!parsed.success) return response.status(400).json({ error: parsed.error.issues[0]?.message || "The trial response is incomplete or invalid." });
   const data = parsed.data;
   if (!requireParticipant(request, response, data.participantId)) return;
   const participant = await prisma.participant.findUnique({ where: { id: data.participantId } });
   if (!participant || participant.status !== "ACTIVE") return response.status(404).json({ error: "Participant was not found." });
+  const schedule = await participantStudySchedule(participant);
+  const previousRequest = await prisma.dailyResponse.findUnique({
+    where: { participantId_requestId: { participantId: data.participantId, requestId: data.requestId } }
+  });
+  if (previousRequest) {
+    if (schedule.timeframe === "SHORT" && previousRequest.studyDay < 24) {
+      return response.json({ saved: true, alreadySaved: true, autoAdvanced: true, nextStudyDay: schedule.currentStudyDay, currentStudyDate: schedule.currentStudyDate });
+    }
+    return response.json({ saved: true, alreadySaved: true });
+  }
 
-  const progress = await getProgress(participant);
-  const currentDay = progress.trialNumber;
-
-  const previousRequest = await prisma.dailyResponse.findUnique({ where: { participantId_requestId: { participantId: data.participantId, requestId: data.requestId } } });
-  if (previousRequest) return response.json({ saved: true, alreadySaved: true });
+  const progress = schedule.progress;
   const unavailable = whyTrialUnavailable(progress, data.studyDay);
   if (unavailable) return response.status(409).json({ error: unavailable, progress });
   // Daily mode: every task of the day must be finished (saved one by one as they happen).
   const unfinished = progress.tasks.filter((task) => task.status !== "done").map((task) => task.key);
   if (progress.mode === "daily" && unfinished.length) return response.status(409).json({ error: `Finish today’s tasks first (${unfinished.join(", ")}).`, progress });
-
-  const date = new Date(`${data.studyDate}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== data.studyDate) return response.status(400).json({ error: "Invalid study date." });
+  // Date checks (valid date, today in the study time zone) happen in saveScheduledResponse().
   const assignedVersion = participant.assignedVersionId
     ? await prisma.trialOrderVersion.findUnique({ where: { id: participant.assignedVersionId } })
     : null;
   const assignedTrial = Array.isArray(assignedVersion?.trials) ? assignedVersion.trials.find((trial) => trial.day === data.studyDay) : null;
-  if (assignedTrial && data.studyDate !== progress.studyDate) {
-    return response.status(409).json({ error: "The response date must be today in the study time zone." });
+  if (!assignedTrial) return response.status(409).json({ error: "No assigned trial is available for this day." });
+  if (!Number.isInteger(assignedTrial.e) || assignedTrial.e < 0 || assignedTrial.e > 12) {
+    return response.status(409).json({ error: "The assigned trial contains an E value outside 0–12. The researcher must update this trial order." });
   }
-  try {
-    await prisma.dailyResponse.create({
-      data: {
-        participantId: data.participantId,
-        studyDay: data.studyDay,
-        studyDate: date,
-        moodPrediction: data.moodPrediction,
-        actualMood: data.actualMood,
-        predictedEScore: data.predictedEScore,
-        actualEScore: assignedTrial?.e,
-        tValue: assignedTrial?.t,
-        aValue: assignedTrial?.a,
-        tLabel: assignedTrial?.tLabel,
-        aLabel: assignedTrial?.aLabel,
-        fed: data.interactions.fed,
-        played: data.interactions.played,
-        foodDurationMs: data.interactions.foodDurationMs,
-        activityDurationMs: data.interactions.activityDurationMs,
-        requestId: data.requestId
-      }
-    });
-  } catch (error) {
-    if (error.code === "P2002") return response.status(409).json({ error: "A response already exists for this study day." });
-    throw error;
+  const survey = data.survey;
+  if (isSurveyDay(data.studyDay)) {
+    const foodOptions = trialChoiceOptions(assignedVersion.trials, "t", "tLabel");
+    const activityOptions = trialChoiceOptions(assignedVersion.trials, "a", "aLabel");
+    if (foodOptions.length !== 2 || activityOptions.length !== 2) {
+      return response.status(409).json({ error: "This study version does not contain both labeled food and activity options required for the questionnaire." });
+    }
+    if ((survey.foodAffectsE && !foodOptions.some(({ label }) => label === survey.foodComparisonLabel))
+      || (survey.activityAffectsE && !activityOptions.some(({ label }) => label === survey.activityComparisonLabel))) {
+      return response.status(400).json({ error: "Choose a food and activity comparison option from the assigned study version." });
+    }
   }
+  const scheduledSave = await saveScheduledResponse(prisma, {
+    participantId: data.participantId,
+    studyDay: data.studyDay,
+    studyDate: data.studyDate,
+    moodPrediction: data.moodPrediction,
+    actualMood: data.actualMood,
+    predictedEScore: data.predictedEScore,
+    actualEScore: assignedTrial.e,
+    tValue: assignedTrial.t,
+    aValue: assignedTrial.a,
+    tLabel: assignedTrial.tLabel,
+    aLabel: assignedTrial.aLabel,
+    fed: data.interactions.fed,
+    played: data.interactions.played,
+    foodDurationMs: data.interactions.foodDurationMs,
+    activityDurationMs: data.interactions.activityDurationMs,
+    foodAffectsE: survey?.foodAffectsE,
+    foodEScore: survey?.foodAffectsE ? survey.foodEScore : null,
+    foodComparisonLabel: survey?.foodAffectsE ? survey.foodComparisonLabel : null,
+    activityAffectsE: survey?.activityAffectsE,
+    activityEScore: survey?.activityAffectsE ? survey.activityEScore : null,
+    activityComparisonLabel: survey?.activityAffectsE ? survey.activityComparisonLabel : null,
+    requestId: data.requestId
+  }, schedule);
+  if (scheduledSave.error) return response.status(scheduledSave.status).json({ error: scheduledSave.error });
+  const saveResult = scheduledSave.result;
+  if (saveResult.alreadySaved) return response.json({ saved: true, alreadySaved: true });
+  if (saveResult.conflict) return response.status(409).json({ error: "A response already exists for this study day." });
 
   const after = await getProgress(participant.id);
-  // Quick test mode: the next trial is available right away.
+  // SHORT / quick mode: the next trial is available right away.
   if (after.mode === "quick" && after.status === "ACTIVE") {
-    return response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: true, nextStudyDay: after.trialNumber, enrolledAt: participant.enrolledAt.toISOString(), progress: after });
+    return response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: true, nextStudyDay: after.trialNumber, currentStudyDate: after.studyDate, progress: after });
   }
-  response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: false, progress: after });
+  response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: false, currentStudyDate: after.studyDate, progress: after });
 });
 
 // --- Daily progress (one trial per day, tasks open at set times) -------------
@@ -544,6 +609,7 @@ app.get("/api/responses", requireAdmin, async (_request, response) => {
       participant: {
         select: {
           puppyName: true,
+          timeframe: true,
           assignedGroup: true,
           assignedVersion: { select: { code: true, set: { select: { assignmentGroup: true } } } }
         }
@@ -564,6 +630,7 @@ app.get("/api/participants", requireAdmin, async (_request, response) => {
       puppyName: true,
       enrolledAt: true,
       status: true,
+      timeframe: true,
       assignedGroup: true,
       assignedVersion: { select: { code: true, set: { select: { assignmentGroup: true } } } },
       endReason: true,
@@ -618,8 +685,5 @@ async function shutdown() {
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-
-
-
 
 
