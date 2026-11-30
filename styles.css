@@ -55,3 +55,4 @@
 .daily-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 15px;border:1px solid #e6c987;border-radius:14px;background:#fff9e9;color:#634b1d;line-height:1.5}
 .daily-notice p{margin:0}.reminders-screen #reminder-body{display:grid;gap:12px}.reminders-screen #reminder-body p{margin:0;line-height:1.55}
 .locked-screen #open-reminders{margin-top:8px}
+.reminders-screen .reminder-state{margin:0;padding:12px 14px;border-radius:12px;background:#f1f3fb;line-height:1.5}.reminders-screen .reminder-state.is-on{background:#edf8ef;color:#27613b;font-weight:700}

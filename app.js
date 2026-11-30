@@ -1,5 +1,8 @@
 import { isCompleteSurvey, isSurveyDay, nextScreenAfterPrediction, surveyFollowupVisible } from "./study-days.mjs";
 import { reconcileParticipantSchedule, scheduledResponseFields } from "./participant-schedule.mjs";
+import { disablePush, enablePush, isIos, isSubscribed, pushSupport, registerServiceWorker, sendTestPush } from "./notifications.mjs";
+
+registerServiceWorker();
 
 const app = document.querySelector("#app");
 const toast = document.querySelector("#toast");
@@ -148,6 +151,15 @@ function studyWaitFrom(progress) {
   return { startDate: progress.firstStudyDate || null };
 }
 let studyStartChecked = false;
+// Reminders screen (turn notifications on, send a test). Neutral wording on purpose.
+const reminderCopy = {
+  en: { open: "Reminders", title: "Study reminders", intro: "Turn on notifications to get study reminders on this phone, even when the app is closed.", on: "Notifications are on for this phone.", off: "Notifications are off for this phone.", turnOn: "Turn on notifications", turnOff: "Turn off notifications", test: "Send a test notification", testSent: "Test sent. It should appear in a few seconds.", testNone: "No device is connected yet.", denied: "Notifications were not allowed. To change this, allow notifications for Puppy Day in your phone's settings.", blocked: "Notifications are blocked for Puppy Day. Allow them in your phone's settings, then come back.", unsupported: "This browser can't show notifications. On Android use Chrome; on iPhone use Safari and add the app to your Home Screen.", insecure: "Notifications need a secure (https) address.", installTitle: "One step first on iPhone", install: "Tap the Share button in Safari, choose “Add to Home Screen”, then open Puppy Day from the new icon on your Home Screen and come back here. (Requires iOS 16.4 or later.)", serverOff: "Notifications aren't set up on the server yet.", back: "Back", working: "Working…" },
+  zh: { open: "提醒设置", title: "研究提醒", intro: "开启通知后，即使没有打开 app，这部手机也会收到研究提醒。", on: "这部手机已开启通知。", off: "这部手机尚未开启通知。", turnOn: "开启通知", turnOff: "关闭通知", test: "发送测试通知", testSent: "已发送，几秒内应该会出现。", testNone: "还没有连接任何设备。", denied: "没有允许通知。如需更改，请在手机设置中允许 Puppy Day 发送通知。", blocked: "Puppy Day 的通知已被阻止。请先在手机设置中允许，再回到这里。", unsupported: "此浏览器无法显示通知。Android 请用 Chrome；iPhone 请用 Safari 并把 app 添加到主屏幕。", insecure: "通知需要安全（https）网址。", installTitle: "iPhone 需要先做一步", install: "在 Safari 中点「分享」按钮，选择「添加到主屏幕」，然后从主屏幕上新出现的 Puppy Day 图标打开，再回到这里。（需要 iOS 16.4 或更高版本。）", serverOff: "服务器还没有设置通知。", back: "返回", working: "处理中…" },
+  es: { open: "Recordatorios", title: "Recordatorios del estudio", intro: "Activa las notificaciones para recibir recordatorios del estudio en este teléfono, aunque la app esté cerrada.", on: "Las notificaciones están activadas en este teléfono.", off: "Las notificaciones están desactivadas en este teléfono.", turnOn: "Activar notificaciones", turnOff: "Desactivar notificaciones", test: "Enviar una notificación de prueba", testSent: "Prueba enviada. Debería aparecer en unos segundos.", testNone: "Todavía no hay ningún dispositivo conectado.", denied: "No se permitieron las notificaciones. Para cambiarlo, permítelas para Puppy Day en los ajustes del teléfono.", blocked: "Las notificaciones de Puppy Day están bloqueadas. Permítelas en los ajustes del teléfono y vuelve aquí.", unsupported: "Este navegador no puede mostrar notificaciones. En Android usa Chrome; en iPhone usa Safari y añade la app a la pantalla de inicio.", insecure: "Las notificaciones necesitan una dirección segura (https).", installTitle: "Un paso previo en iPhone", install: "Toca el botón Compartir en Safari, elige “Añadir a pantalla de inicio”, abre Puppy Day desde el nuevo icono y vuelve aquí. (Requiere iOS 16.4 o posterior.)", serverOff: "Las notificaciones aún no están configuradas en el servidor.", back: "Volver", working: "Procesando…" }
+};
+function rc(key) { return reminderCopy[language]?.[key] || reminderCopy.en[key]; }
+function remindersButton() { return state?.postgresParticipant && state.participantToken ? `<button id="open-reminders" class="text-button">${rc("open")}</button>` : ""; }
+function bindRemindersButton() { document.querySelector("#open-reminders")?.addEventListener("click", () => { state.screen = "reminders"; saveState(); render(); }); }
 let pendingRecoveryCode = null;
 let firebaseDataPromise = null;
 function isPostgresTrial() {
@@ -359,6 +371,7 @@ function render() {
   if (state.completedToday) return renderLocked();
   if (state.screen === "recovery-setup") return renderRecoverySetup();
   if (state.screen === "recovery-login") return renderRecoveryLogin();
+  if (state.screen === "reminders") return renderReminders();
   // New or returning participant: ask the server once whether the study has started for them.
   if (state.screen !== "environment-intro" && state.postgresParticipant && state.participantToken && !studyStartChecked) {
     studyStartChecked = true;
@@ -431,10 +444,11 @@ function renderHome() {
   const actionMarkup = closed ? `<div class="locked-message"><h1>${studyWindowClosedMessage()}</h1></div><button id="new-participant" class="button button-primary button-wide">${t("nameEdit")}</button>` : `<button id="start-visit" class="button button-primary button-wide">${t("beginDay")}</button>`;
   app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="home-screen">
     <div class="hero-copy"><p class="eyebrow">${t("day")} ${studyDay()}</p><h1>${t("greeting")}, <span>${escapeHtml(state.puppyName)}</span>!</h1><p>${t("tagline")}</p></div>
-    ${puppy(state.puppyName)}${actionMarkup}${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}<p class="prototype-note">${t("prototype")} ${dataNotice()} ${scheduleNotice()}</p></section>`;
+    ${puppy(state.puppyName)}${actionMarkup}${remindersButton()}${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}<p class="prototype-note">${t("prototype")} ${dataNotice()} ${scheduleNotice()}</p></section>`;
   bindLanguage();
   document.querySelector("#start-visit")?.addEventListener("click", () => { state.screen = "activities"; saveState(); render(); });
   document.querySelector("#new-participant")?.addEventListener("click", () => { clearParticipantState(); render(); });
+  bindRemindersButton();
   document.querySelector("#manage-recovery-code")?.addEventListener("click", () => { state.screen = "recovery-setup"; state.customRecoveryCodeDraft ||= pendingRecoveryCode || ""; saveState(); render(); });
 }
 async function loadTrialForDay() {
@@ -638,23 +652,58 @@ function renderComplete() {
     }
   });
 }
+async function renderReminders() {
+  const token = state.participantToken;
+  const support = pushSupport();
+  const subscribed = support === "ready" ? await isSubscribed().catch(() => false) : false;
+  const notice = { "needs-install": "", unsupported: rc("unsupported"), blocked: rc("blocked"), insecure: rc("insecure") }[support];
+  const installBox = support === "needs-install" || (isIos() && support === "insecure")
+    ? `<div class="locked-message"><h2>${rc("installTitle")}</h2><p>${rc("install")}</p></div>` : "";
+  const actions = support === "ready"
+    ? (subscribed
+      ? `<p class="reminder-state is-on">${rc("on")}</p><button id="push-test" class="button button-primary button-wide">${rc("test")}</button><button id="push-off" class="text-button">${rc("turnOff")}</button>`
+      : `<p class="reminder-state">${rc("off")}</p><button id="push-on" class="button button-primary button-wide">${rc("turnOn")}</button>`)
+    : (notice ? `<p class="reminder-state">${notice}</p>` : "");
+  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="recovery-screen reminders-screen"><h1>${rc("title")}</h1><p>${rc("intro")}</p>${installBox}${actions}<button id="reminders-back" class="button button-secondary button-wide">${rc("back")}</button></section>`;
+  bindLanguage();
+  document.querySelector("#reminders-back").addEventListener("click", () => { state.screen = "home"; saveState(); render(); });
+  const busy = (button) => { button.disabled = true; button.textContent = rc("working"); };
+  const fail = (error) => { showToast(/set up on this server/.test(error.message) ? rc("serverOff") : error.message); render(); };
+  document.querySelector("#push-on")?.addEventListener("click", (event) => {
+    busy(event.currentTarget);
+    enablePush(token).then((result) => { if (result === "denied") showToast(rc("denied")); render(); }).catch(fail);
+  });
+  document.querySelector("#push-off")?.addEventListener("click", (event) => {
+    busy(event.currentTarget);
+    disablePush(token).then(render).catch(fail);
+  });
+  document.querySelector("#push-test")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    busy(button);
+    sendTestPush(token)
+      .then((result) => { showToast(result.devices ? rc("testSent") : rc("testNone")); button.disabled = false; button.textContent = rc("test"); })
+      .catch(fail);
+  });
+}
 function renderWaiting() {
   const name = escapeHtml(state.puppyName);
   const startDate = state.studyWait?.startDate;
   const locale = language === "zh" ? "zh-CN" : language === "es" ? "es" : "en-US";
   const dateText = startDate ? new Date(`${startDate}T12:00:00`).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" }) : "";
-  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${wc("title", { name })}</h1><p>${startDate ? wc("dateSet", { name, date: escapeHtml(dateText) }) : wc("notSet", { name })}</p></div><button id="check-start" class="button button-primary button-wide">${wc("check")}</button>${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}</section>`;
+  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${wc("title", { name })}</h1><p>${startDate ? wc("dateSet", { name, date: escapeHtml(dateText) }) : wc("notSet", { name })}</p></div><button id="check-start" class="button button-primary button-wide">${wc("check")}</button>${remindersButton()}${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}</section>`;
   bindLanguage(); startIdleCycle();
   document.querySelector("#check-start").addEventListener("click", (event) => {
     event.currentTarget.disabled = true;
     event.currentTarget.textContent = wc("checking");
     refreshPostgresSchedule().then(render).catch((error) => { render(); showToast(error.message || ac("saveFailed")); });
   });
+  bindRemindersButton();
   document.querySelector("#manage-recovery-code")?.addEventListener("click", () => { state.screen = "recovery-setup"; state.customRecoveryCodeDraft ||= pendingRecoveryCode || ""; saveState(); render(); });
 }
 function renderLocked() {
-  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${nextVisitText("lockedTitle", { name: escapeHtml(state.puppyName) })}</h1><p>${nextVisitText("lockedBody", { name: escapeHtml(state.puppyName) })}</p></div><button id="acknowledge" class="button button-primary button-wide">${t("close")}</button>${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}<button id="new-participant" class="text-button">${t("nameEdit")}</button></section>`;
+  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${nextVisitText("lockedTitle", { name: escapeHtml(state.puppyName) })}</h1><p>${nextVisitText("lockedBody", { name: escapeHtml(state.puppyName) })}</p></div><button id="acknowledge" class="button button-primary button-wide">${t("close")}</button>${remindersButton()}${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}<button id="new-participant" class="text-button">${t("nameEdit")}</button></section>`;
   bindLanguage(); startIdleCycle(); document.querySelector("#acknowledge").addEventListener("click", () => { document.querySelector(".locked-message").classList.add("dismissed"); document.querySelector("#acknowledge").remove(); });
+  bindRemindersButton();
   document.querySelector("#manage-recovery-code")?.addEventListener("click", () => { state.screen = "recovery-setup"; state.customRecoveryCodeDraft ||= pendingRecoveryCode || ""; saveState(); render(); });
   document.querySelector("#new-participant")?.addEventListener("click", () => { clearParticipantState(); render(); });
 }

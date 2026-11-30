@@ -2,7 +2,7 @@
 //  1. keeps the app usable offline (network first, so updates show up right away);
 //  2. shows reminder notifications sent by the server, even when the app is closed;
 //  3. opens the app when a reminder is tapped.
-const CACHE_NAME = "puppy-day-v12";
+const CACHE_NAME = "puppy-day-v13";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const APP_FILES = [
   "./app.js",
   "./study-days.mjs",
   "./participant-schedule.mjs",
+  "./notifications.mjs",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
