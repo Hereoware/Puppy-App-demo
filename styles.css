@@ -46,3 +46,10 @@
 @keyframes arrowNudge{to{transform:translate(5px,6px)}}@keyframes heartsFloat{50%{transform:translate(-50%,-6px)}}@keyframes scoreJump{to{translate:0 -15px}}@keyframes tailWagByScore{from{transform:rotate(-8deg)}to{transform:rotate(var(--tail-wag-angle,20deg))}}
 @media(max-width:480px){.intro-scene{height:270px}.daily-scene{height:255px}.environment-scene .puppy-stage{height:220px;width:72%;left:14%;right:auto}.scene-prop{width:48px;height:48px;font-size:29px}.environment-labels{grid-template-columns:1fr}.activity-card.interaction-card{grid-template-columns:1fr;padding:14px}.score-input-card{align-items:flex-start;flex-direction:column}.score-input-card select{width:100%}}
 .admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.admin-toolbar .admin-back{margin-bottom:0}.admin-language-picker{margin-left:auto}@media(max-width:560px){.admin-toolbar{align-items:flex-start}.admin-language-picker{margin-left:0}}
+
+/* Daily schedule + reminders. */
+.name-card .consent-row{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.45;color:var(--muted)}
+.name-card .consent-row input{width:22px;min-height:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--coral)}
+.daily-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 15px;border:1px solid #e6c987;border-radius:14px;background:#fff9e9;color:#634b1d;line-height:1.5}
+.daily-notice p{margin:0}.reminders-screen #reminder-body{display:grid;gap:12px}.reminders-screen #reminder-body p{margin:0;line-height:1.55}
+.locked-screen #open-reminders{margin-top:8px}

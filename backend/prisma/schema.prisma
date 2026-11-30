@@ -10,7 +10,8 @@ datasource db {
 enum ParticipantStatus {
   ACTIVE
   WITHDRAWN
-  TERMINATED
+  TERMINATED // ended by the study, e.g. too many missed days (see backend/study-settings.js)
+  COMPLETED  // finished every trial
 }
 
 enum StudyGroup {
@@ -33,17 +34,32 @@ model Participant {
   assignedGroup      StudyGroup?
   assignedVersionId  String?
   assignedVersion    TrialOrderVersion? @relation(fields: [assignedVersionId], references: [id], onDelete: SetNull)
+  // When and why the study ended for this participant (completed, or too many missed days).
+  endedAt            DateTime?          @db.Timestamptz(3)
+  endReason          String?            @db.VarChar(80)
+  // Researchers can switch reminders off for one participant (e.g. after withdrawal).
+  remindersEnabled   Boolean            @default(true)
   responses          DailyResponse[]
+  taskCompletions    TaskCompletion[]
+  missedDays         MissedDay[]
+  contact            ParticipantContact?
+  pushSubscriptions  PushSubscription[]
+  notifications      NotificationLog[]
 
   @@index([assignedGroup])
   @@index([assignedVersionId])
 }
 
+// One row per COMPLETED trial (all of that day's tasks + the mood answer).
 model DailyResponse {
   id             String         @id @default(cuid())
   participantId  String
   participant    Participant    @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  // The trial number (1-24) in the participant's trial order. A missed day does
+  // not skip a trial: the same trial is offered again the next day, so trial N
+  // can be completed later than calendar day N.
   studyDay       Int
+  // The calendar date (study time zone) on which the trial was completed.
   studyDate      DateTime       @db.Date
   moodPrediction MoodPrediction?
   actualMood     MoodPrediction?
@@ -90,3 +106,93 @@ model TrialOrderVersion {
   @@index([setId])
 }
 
+
+// =============================================================================
+// DAILY TASKS, MISSED DAYS, CONTACT INFO, REMINDERS
+// (settings: backend/study-settings.js; reminders: backend/reminders/)
+// =============================================================================
+
+// Each task (e.g. "feed", "play") the participant finished, saved the moment
+// it is done, so a half-finished day is still on record.
+model TaskCompletion {
+  id            String      @id @default(cuid())
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  trialNumber   Int
+  studyDate     DateTime    @db.Date
+  taskKey       String      @db.VarChar(30)
+  durationMs    Int?
+  completedAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([participantId, studyDate, taskKey])
+  @@index([studyDate])
+}
+
+// A study day on which the participant did not finish all tasks before the
+// deadline. That day's trial is offered again the next day.
+model MissedDay {
+  id            String      @id @default(cuid())
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  studyDate     DateTime    @db.Date
+  trialNumber   Int         // the trial that was not finished
+  tasksDone     Int         // how many of that day's tasks were finished anyway
+  tasksTotal    Int
+  doneTaskKeys  String[]    // which ones, e.g. {feed}
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([participantId, studyDate])
+  @@index([studyDate])
+}
+
+// Contact details, kept apart from the study data so they can be deleted
+// separately after the study.
+model ParticipantContact {
+  participantId String      @id
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  phoneNumber   String?     @db.VarChar(15) // 10 digits, US
+  smsConsent    Boolean     @default(false)
+  smsConsentAt  DateTime?   @db.Timestamptz(3)
+  // Set automatically when the participant replies STOP to a text.
+  smsOptedOut   Boolean     @default(false)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
+}
+
+// One row per phone/browser that allowed notifications.
+model PushSubscription {
+  id            String      @id @default(cuid())
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  endpoint      String      @unique
+  p256dh        String
+  auth          String
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  lastSuccessAt DateTime?   @db.Timestamptz(3)
+
+  @@index([participantId])
+}
+
+// One row per reminder sent (or tried).
+model NotificationLog {
+  id            String      @id @default(cuid())
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  studyDate     String      @db.VarChar(10)
+  trialNumber   Int
+  // e.g. "release:feed", "stillToDo", "missed" (+ " (manual test)")
+  slot          String      @db.VarChar(60)
+  channel       String      @db.VarChar(10) // push | sms
+  // sent | failed | no-device | dry-run | opted-out | no-consent | daily-limit
+  status        String      @db.VarChar(20)
+  templateKey   String?     @db.VarChar(60)
+  tasksLeft     Int
+  message       String
+  error         String?
+  dedupeKey     String      @unique
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  clickedAt     DateTime?   @db.Timestamptz(3)
+
+  @@index([participantId])
+  @@index([studyDate, slot])
+}

@@ -7,14 +7,20 @@
     "start": "node --import tsx server.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "study:check": "node --import tsx scripts/check-reminders.js",
+    "reminders:run": "node --import tsx scripts/run-reminder.js"
   },
   "dependencies": {
-    "@prisma/client": "^7.0.0",
     "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "bullmq": "^5.0.0",
     "dotenv": "^17.0.0",
     "express": "^5.0.0",
+    "ioredis": "^5.0.0",
     "pg": "^8.0.0",
+    "twilio": "^5.0.0",
+    "web-push": "^3.6.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {

@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { bearerSession, issueSession, requireAdmin, requireParticipant } from "./lib/auth.js";
 import { prisma } from "./lib/prisma.js";
-import { DEFAULT_STUDY_DAY_MINUTES, dateInZone, studyScheduleForParticipant } from "./lib/study-schedule.js";
+import { dateInZone, studyScheduleForParticipant } from "./lib/study-schedule.js";
+import { getProgress, publicStudySettings, whyTrialUnavailable } from "./lib/progress.js";
+import * as studySettings from "./study-settings.js";
+import reminderRoutes from "./reminders/routes.js";
+import { startReminders, stopReminders } from "./reminders/queue.js";
 
 const backendDirectory = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(backendDirectory, ".env") });
@@ -42,7 +46,17 @@ app.use("/api", (_request, response, next) => {
 
 const participantSchema = z.object({
   participantId: z.string().min(1).max(40).optional(),
-  puppyName: z.string().trim().min(1).max(24)
+  puppyName: z.string().trim().min(1).max(24),
+  // Optional contact details for reminders (US numbers, 10 digits after removing punctuation).
+  phoneNumber: z.string().trim().max(30).optional(),
+  smsConsent: z.boolean().optional()
+}).transform((value) => ({ ...value, phoneNumber: value.phoneNumber ? value.phoneNumber.replace(/\D/g, "").replace(/^1(\d{10})$/, "$1") : undefined }))
+  .refine((value) => !value.phoneNumber || /^\d{10}$/.test(value.phoneNumber), { message: "Enter a 10-digit US phone number." })
+  .refine((value) => !value.smsConsent || Boolean(value.phoneNumber), { message: "Enter a phone number to receive text reminders." });
+const taskCompletionSchema = z.object({
+  taskKey: z.string().min(1).max(30),
+  trialNumber: z.number().int().min(1).max(24),
+  durationMs: z.number().int().min(0).max(600000).optional()
 });
 const recoverySchema = z.object({ recoveryCode: z.string().trim().min(8).max(80) });
 const recoveryCodeUpdateSchema = z.object({ participantId: z.string().min(1).max(40), recoveryCode: z.string().trim().min(8).max(80).optional() });
@@ -306,7 +320,10 @@ async function readParticipantAssignment(participant) {
 
 app.post("/api/participants", limitEnrollment, async (request, response) => {
   const parsed = participantSchema.safeParse(request.body);
-  if (!parsed.success) return response.status(400).json({ error: "Enter a puppy name between 1 and 24 characters." });
+  if (!parsed.success) {
+    const contactProblem = parsed.error.issues.find((issue) => /phone/i.test(issue.message));
+    return response.status(400).json({ error: contactProblem?.message || "Enter a puppy name between 1 and 24 characters." });
+  }
   const requestedId = parsed.data.participantId;
   const session = bearerSession(request);
   if (requestedId && !session && !localTrialCaptureEnabled) return response.status(401).json({ error: "Restore this participant with its recovery code." });
@@ -347,6 +364,11 @@ app.post("/api/participants", limitEnrollment, async (request, response) => {
 
   participant = await hydrateParticipantAssignment(participant);
   if (!participant?.assignedVersionId) return response.status(409).json({ error: "No active treatment/control trial order is available. Import one from the researcher page first." });
+  if (parsed.data.phoneNumber !== undefined || parsed.data.smsConsent !== undefined) {
+    const consent = Boolean(parsed.data.smsConsent);
+    const contact = { phoneNumber: parsed.data.phoneNumber ?? null, smsConsent: consent, smsConsentAt: consent ? new Date() : null };
+    await prisma.participantContact.upsert({ where: { participantId: participant.id }, create: { participantId: participant.id, ...contact }, update: contact });
+  }
   let recoveryCode = null;
   if (!participant.recoveryCodeDigest) {
     recoveryCode = newRecoveryCode();
@@ -363,7 +385,8 @@ app.post("/api/participants", limitEnrollment, async (request, response) => {
     enrolledAt: participant.enrolledAt.toISOString(),
     studyDayMinutes: schedule.studyDayMinutes,
     token: issueSession("participant", participant.id),
-    recoveryCode
+    recoveryCode,
+    progress: await getProgress(participant.id)
   });
 });
 
@@ -376,11 +399,9 @@ app.post("/api/participants/recover", limitRecovery, async (request, response) =
   const rotated = await prisma.participant.updateMany({ where: { id: participant.id, recoveryCodeDigest: recoveryDigest(parsed.data.recoveryCode) }, data: { recoveryCodeDigest: recoveryDigest(recoveryCode) } });
   if (rotated.count !== 1) return response.status(404).json({ error: "Recovery code not recognized." });
   const schedule = studyScheduleForParticipant(participant);
-  const today = schedule.currentStudyDate;
-  const currentDay = schedule.currentStudyDay;
-  const savedToday = currentDay <= 24 ? await prisma.dailyResponse.findUnique({ where: { participantId_studyDay: { participantId: participant.id, studyDay: currentDay } }, select: { studyDate: true } }) : null;
+  const progress = await getProgress(participant);
   const assignment = await readParticipantAssignment(participant);
-  response.json({ participantId: participant.id, puppyName: participant.puppyName, assignedGroup: assignment.assignedGroup, assignedVersion: assignment.assignedVersion, enrolledDate: dateInZone(participant.enrolledAt, participant.timeZone), enrolledAt: participant.enrolledAt.toISOString(), studyDayMinutes: schedule.studyDayMinutes, token: issueSession("participant", participant.id), recoveryCode, completedToday: Boolean(savedToday), completedDate: savedToday ? today : null, completedStudyDay: savedToday ? currentDay : null });
+  response.json({ participantId: participant.id, puppyName: participant.puppyName, assignedGroup: assignment.assignedGroup, assignedVersion: assignment.assignedVersion, enrolledDate: dateInZone(participant.enrolledAt, participant.timeZone), enrolledAt: participant.enrolledAt.toISOString(), studyDayMinutes: schedule.studyDayMinutes, token: issueSession("participant", participant.id), recoveryCode, completedToday: progress.completedToday, completedDate: progress.completedToday ? progress.studyDate : null, completedStudyDay: progress.completedToday ? progress.trialNumber : null, progress });
 });
 
 app.post("/api/participants/recovery-code", async (request, response) => {
@@ -403,15 +424,14 @@ app.get("/api/participants/:participantId/trials/:studyDay", async (request, res
   });
   if (!participant || participant.status !== "ACTIVE") return response.status(404).json({ error: "Participant was not found." });
   const schedule = studyScheduleForParticipant(participant);
-  const currentDay = schedule.currentStudyDay;
-  if (day !== currentDay) return response.status(409).json({ error: "Only the current study day is available." });
-  const existing = await prisma.dailyResponse.findUnique({ where: { participantId_studyDay: { participantId: participant.id, studyDay: day } } });
-  if (existing) return response.status(409).json({ error: "Today’s trial is already complete." });
+  const progress = await getProgress(participant);
+  const unavailable = whyTrialUnavailable(progress, day);
+  if (unavailable) return response.status(409).json({ error: unavailable, progress });
   const trial = Array.isArray(participant.assignedVersion?.trials)
     ? participant.assignedVersion.trials.find((item) => item.day === day)
     : null;
   if (!trial) return response.status(409).json({ error: "No assigned trial is available for this day." });
-  response.json({ assignedVersion: participant.assignedVersion.code, studyDate: schedule.currentStudyDate, studyDayMinutes: schedule.studyDayMinutes, ...trial });
+  response.json({ assignedVersion: participant.assignedVersion.code, studyDate: progress.studyDate, studyDayMinutes: schedule.studyDayMinutes, ...trial });
 });
 
 app.post("/api/responses", async (request, response) => {
@@ -422,14 +442,16 @@ app.post("/api/responses", async (request, response) => {
   const participant = await prisma.participant.findUnique({ where: { id: data.participantId } });
   if (!participant || participant.status !== "ACTIVE") return response.status(404).json({ error: "Participant was not found." });
 
-  const schedule = studyScheduleForParticipant(participant);
-  const currentDay = schedule.currentStudyDay;
-  if (data.studyDay !== currentDay) return response.status(409).json({ error: "A response can only be submitted for the current study day." });
+  const progress = await getProgress(participant);
+  const currentDay = progress.trialNumber;
 
   const previousRequest = await prisma.dailyResponse.findUnique({ where: { participantId_requestId: { participantId: data.participantId, requestId: data.requestId } } });
   if (previousRequest) return response.json({ saved: true, alreadySaved: true });
-  const previousDay = await prisma.dailyResponse.findUnique({ where: { participantId_studyDay: { participantId: data.participantId, studyDay: data.studyDay } } });
-  if (previousDay) return response.status(409).json({ error: "A response already exists for this study day." });
+  const unavailable = whyTrialUnavailable(progress, data.studyDay);
+  if (unavailable) return response.status(409).json({ error: unavailable, progress });
+  // Daily mode: every task of the day must be finished (saved one by one as they happen).
+  const unfinished = progress.tasks.filter((task) => task.status !== "done").map((task) => task.key);
+  if (progress.mode === "daily" && unfinished.length) return response.status(409).json({ error: `Finish today’s tasks first (${unfinished.join(", ")}).`, progress });
 
   const date = new Date(`${data.studyDate}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== data.studyDate) return response.status(400).json({ error: "Invalid study date." });
@@ -437,7 +459,7 @@ app.post("/api/responses", async (request, response) => {
     ? await prisma.trialOrderVersion.findUnique({ where: { id: participant.assignedVersionId } })
     : null;
   const assignedTrial = Array.isArray(assignedVersion?.trials) ? assignedVersion.trials.find((trial) => trial.day === data.studyDay) : null;
-  if (assignedTrial && data.studyDate !== schedule.currentStudyDate) {
+  if (assignedTrial && data.studyDate !== progress.studyDate) {
     return response.status(409).json({ error: "The response date must be today in the study time zone." });
   }
   try {
@@ -466,15 +488,49 @@ app.post("/api/responses", async (request, response) => {
     throw error;
   }
 
-  const shouldAutoAdvance = schedule.studyDayMinutes < DEFAULT_STUDY_DAY_MINUTES && currentDay < 24;
-  if (shouldAutoAdvance) {
-    const now = new Date();
-    const advancedEnrollment = new Date(now.getTime() - currentDay * schedule.studyDayMinutes * 60000);
-    await prisma.participant.update({ where: { id: participant.id }, data: { enrolledAt: advancedEnrollment } });
-    return response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: true, nextStudyDay: currentDay + 1, enrolledAt: advancedEnrollment.toISOString() });
+  const after = await getProgress(participant.id);
+  // Quick test mode: the next trial is available right away.
+  if (after.mode === "quick" && after.status === "ACTIVE") {
+    return response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: true, nextStudyDay: after.trialNumber, enrolledAt: participant.enrolledAt.toISOString(), progress: after });
   }
+  response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: false, progress: after });
+});
 
-  response.status(201).json({ saved: true, alreadySaved: false, autoAdvanced: false });
+// --- Daily progress (one trial per day, tasks open at set times) -------------
+app.get("/api/study-settings", (_request, response) => response.json(publicStudySettings()));
+
+app.get("/api/participants/:participantId/today", async (request, response) => {
+  if (!requireParticipant(request, response, request.params.participantId)) return;
+  const progress = await getProgress(request.params.participantId);
+  if (!progress) return response.status(404).json({ error: "Participant was not found." });
+  response.json(progress);
+});
+
+// Saves each task the moment it is done, so a half-finished day is on record.
+app.post("/api/participants/:participantId/tasks", async (request, response) => {
+  if (!requireParticipant(request, response, request.params.participantId)) return;
+  const parsed = taskCompletionSchema.safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ error: "Invalid task." });
+  const progress = await getProgress(request.params.participantId);
+  if (!progress) return response.status(404).json({ error: "Participant was not found." });
+  const unavailable = whyTrialUnavailable(progress, parsed.data.trialNumber);
+  if (unavailable) return response.status(409).json({ error: unavailable, progress });
+  const task = progress.tasks.find((item) => item.key === parsed.data.taskKey);
+  if (!task) return response.status(400).json({ error: `Unknown task "${parsed.data.taskKey}".` });
+  if (task.status === "upcoming") return response.status(409).json({ error: `This task opens at ${task.opensAt}.`, progress });
+  if (progress.mode === "daily" && task.status === "open") {
+    await prisma.taskCompletion.createMany({
+      data: [{
+        participantId: progress.participantId,
+        trialNumber: progress.trialNumber,
+        studyDate: new Date(`${progress.studyDate}T00:00:00.000Z`),
+        taskKey: task.key,
+        durationMs: parsed.data.durationMs
+      }],
+      skipDuplicates: true
+    });
+  }
+  response.status(201).json({ saved: true, progress: await getProgress(progress.participantId) });
 });
 
 app.get("/api/health", async (_request, response) => {
@@ -499,6 +555,9 @@ app.get("/api/responses", requireAdmin, async (_request, response) => {
 });
 
 app.get("/api/participants", requireAdmin, async (_request, response) => {
+  // Bring missed days / end status up to date first (in case nobody opened the app).
+  const active = await prisma.participant.findMany({ where: { status: "ACTIVE" } });
+  for (const participant of active) await getProgress(participant);
   const participants = await prisma.participant.findMany({
     select: {
       id: true,
@@ -507,28 +566,52 @@ app.get("/api/participants", requireAdmin, async (_request, response) => {
       status: true,
       assignedGroup: true,
       assignedVersion: { select: { code: true, set: { select: { assignmentGroup: true } } } },
-      _count: { select: { responses: true } }
+      endReason: true,
+      remindersEnabled: true,
+      contact: { select: { phoneNumber: true, smsConsent: true, smsOptedOut: true } },
+      _count: { select: { responses: true, missedDays: true, pushSubscriptions: true } }
     },
     orderBy: { enrolledAt: "desc" }
   });
   response.json(participants.map(({ _count, ...participant }) => ({
     ...participant,
     assignedGroup: participant.assignedGroup || participant.assignedVersion?.set?.assignmentGroup || null,
-    responseCount: _count.responses
+    responseCount: _count.responses,
+    missedDayCount: _count.missedDays,
+    pushDeviceCount: _count.pushSubscriptions
   })));
 });
+
+// Missed days (for researchers): when each participant missed a day, and how far they got.
+app.get("/api/missed-days", requireAdmin, async (_request, response) => {
+  const rows = await prisma.missedDay.findMany({
+    include: { participant: { select: { puppyName: true, status: true } } },
+    orderBy: [{ studyDate: "desc" }, { createdAt: "desc" }]
+  });
+  response.json(rows);
+});
+
+app.use("/api", reminderRoutes);
 
 app.use((error, _request, response, _next) => {
   console.error("Unhandled API error", error);
   response.status(500).json({ error: "Internal server error" });
 });
 
-const server = app.listen(port, "0.0.0.0", () => {
+const server = app.listen(port, "0.0.0.0", (error) => {
+  // Express 5 calls this even when the port is busy; don't pretend to be running.
+  if (error) {
+    console.error(`Could not start on port ${port}: ${error.message}. Is another copy of the backend already running?`);
+    process.exit(1);
+  }
   console.log(`Puppy Study API listening on http://localhost:${port}`);
+  console.log(`Daily schedule: ${studySettings.DAILY_TASKS.map((task) => `${task.key} opens ${task.opensAt}`).join(", ")}; deadline ${studySettings.DAILY_DEADLINE}; ${studySettings.TOTAL_TRIALS} trials; up to ${studySettings.MISSED_DAYS_ALLOWED} missed days.`);
+  startReminders().catch((reminderError) => console.error("Reminders could not start", reminderError));
 });
 
 async function shutdown() {
   server.close(async () => {
+    await stopReminders();
     await prisma.$disconnect();
     process.exit(0);
   });

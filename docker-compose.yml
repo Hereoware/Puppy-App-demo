@@ -15,5 +15,15 @@ services:
       timeout: 5s
       retries: 10
 
+  # Runs the reminder queue (BullMQ). Only needed when REDIS_URL is set in backend/.env.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - puppy-redis-data:/data
+
 volumes:
   puppy-postgres-data:
+  puppy-redis-data:
