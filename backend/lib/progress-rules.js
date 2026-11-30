@@ -69,6 +69,23 @@ export function taskStatuses(tasks, { nowMinutes, deadlineMinutes, doneKeys }) {
 }
 
 /**
+ * A participant's first study date, or null while they wait for the study to start.
+ *   quick mode: the enrollment date (no waiting).
+ *   daily mode: the researchers' study start date, but never earlier than
+ *               enrollment + firstDayOffset (so a late enrollee is not
+ *               counted as having missed the days before they joined).
+ *               No start date set yet = null (waiting).
+ * @param {{ quick: boolean, enrolledDate: string, studyStartDate: string|null, firstDayOffset: number }} input
+ * @returns {string|null}
+ */
+export function firstStudyDateFor({ quick, enrolledDate, studyStartDate, firstDayOffset }) {
+  if (quick) return enrolledDate;
+  if (!studyStartDate) return null;
+  const earliest = addDays(enrolledDate, firstDayOffset);
+  return studyStartDate > earliest ? studyStartDate : earliest;
+}
+
+/**
  * Which study dates were missed, replaying the participant's history in order.
  *
  * @param {object} input

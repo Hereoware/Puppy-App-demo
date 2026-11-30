@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, checkSettings, datesBetween, localDateAndMinutes, parseClock, replayStudyDays, taskStatuses } from "../backend/lib/progress-rules.js";
+import { addDays, checkSettings, datesBetween, firstStudyDateFor, localDateAndMinutes, parseClock, replayStudyDays, taskStatuses } from "../backend/lib/progress-rules.js";
 import * as settings from "../backend/study-settings.js";
 
 const TASKS = [{ key: "feed", opensAt: "09:00" }, { key: "play", opensAt: "11:00" }];
@@ -63,11 +63,22 @@ test("the shipped study-settings.js is valid", () => {
 });
 
 test("checkSettings catches mistakes", () => {
-  const bad = { ...settings, DAILY_TASKS: [{ key: "feed", opensAt: "15:00", reminderAfter: 30 }, { key: "feed", opensAt: "9h", reminderAfter: 30 }] };
+  const bad = { ...settings, DAILY_DEADLINE: "14:00", DAILY_TASKS: [{ key: "feed", opensAt: "15:00", reminderAfter: 30 }, { key: "feed", opensAt: "9h", reminderAfter: 30 }] };
   const { errors } = checkSettings(bad);
   assert.ok(errors.some((e) => /not before the deadline/.test(e)));
   assert.ok(errors.some((e) => /used twice/.test(e)));
   assert.ok(errors.some((e) => /not a 24-hour time/.test(e)));
-  const late = checkSettings({ ...settings, REMINDER_TIMES: { stillToDo: "15:00", missed: "13:00" } });
+  const late = checkSettings({ ...settings, DAILY_DEADLINE: "14:00", REMINDER_TIMES: { stillToDo: "15:00", missed: "13:00" } });
   assert.equal(late.warnings.length, 2);
+});
+
+test("first study date: researchers' start date, never before enrollment + offset", () => {
+  const first = (over) => firstStudyDateFor({ quick: false, enrolledDate: "2026-12-01", studyStartDate: "2026-12-07", firstDayOffset: 1, ...over });
+  assert.equal(first({ studyStartDate: null }), null, "no start date yet = waiting");
+  assert.equal(first({}), "2026-12-07", "enrolled early: waits for the start date");
+  assert.equal(first({ enrolledDate: "2026-12-06" }), "2026-12-07", "enrolled the day before: starts on the start date");
+  assert.equal(first({ enrolledDate: "2026-12-07" }), "2026-12-08", "enrolled on the start date: starts the next day");
+  assert.equal(first({ enrolledDate: "2026-12-10" }), "2026-12-11", "late enrollee: starts the day after enrolling, nothing missed before");
+  assert.equal(first({ enrolledDate: "2026-12-10", firstDayOffset: 0 }), "2026-12-10");
+  assert.equal(first({ quick: true, studyStartDate: null }), "2026-12-01", "quick (SHORT) mode never waits");
 });

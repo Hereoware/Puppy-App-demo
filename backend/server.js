@@ -11,7 +11,7 @@ import { importedTrialSchema, responseSchema } from "./lib/response-schema.js";
 import { chooseBalancedStudyGroup, STUDY_GROUPS } from "./lib/study-groups.js";
 import { dateInZone, studyScheduleForParticipant } from "./lib/study-schedule.js";
 import { isSurveyDay, trialChoiceOptions } from "../study-days.mjs";
-import { getProgress, publicStudySettings, whyTrialUnavailable } from "./lib/progress.js";
+import { getProgress, getStudyStartDate, publicStudySettings, setStudyStartDate, whyTrialUnavailable } from "./lib/progress.js";
 import * as studySettings from "./study-settings.js";
 import reminderRoutes from "./reminders/routes.js";
 import { startReminders, stopReminders } from "./reminders/queue.js";
@@ -647,6 +647,28 @@ app.get("/api/participants", requireAdmin, async (_request, response) => {
     missedDayCount: _count.missedDays,
     pushDeviceCount: _count.pushSubscriptions
   })));
+});
+
+// Study start date (one date for all LONG participants; see backend/study-settings.js).
+const studyStartSchema = z.object({ studyStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() });
+const studyTimeZone = () => process.env.STUDY_TIME_ZONE || "America/New_York";
+
+app.get("/api/admin/study-start", requireAdmin, async (_request, response) => {
+  response.json({ studyStartDate: await getStudyStartDate(), today: dateInZone(new Date(), studyTimeZone()) });
+});
+
+app.put("/api/admin/study-start", requireAdmin, async (request, response) => {
+  const parsed = studyStartSchema.safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ error: "Choose a valid date (YYYY-MM-DD)." });
+  const { studyStartDate } = parsed.data;
+  const today = dateInZone(new Date(), studyTimeZone());
+  if (studyStartDate) {
+    const date = new Date(`${studyStartDate}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== studyStartDate) return response.status(400).json({ error: "Choose a valid date (YYYY-MM-DD)." });
+    // A past date would instantly count every earlier day as missed for everyone.
+    if (studyStartDate < today) return response.status(400).json({ error: `The start date cannot be in the past (today is ${today}).` });
+  }
+  response.json({ studyStartDate: await setStudyStartDate(studyStartDate), today });
 });
 
 // Missed days (for researchers): when each participant missed a day, and how far they got.

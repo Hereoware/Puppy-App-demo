@@ -132,7 +132,7 @@ async function scheduleSlots() {
 
 /**
  * Testing: queue a slot right now (scripts/run-reminder.js).
- * `asIf` ("14:05") pretends it is that time for the decision only; nothing is written as missed.
+ * `asIf` ("21:05") pretends it is that time for the decision only; nothing is written as missed.
  * Manual runs never block the real reminder later that day.
  */
 export async function queueManualRun(queue, slotId, { asIf = null, participantId = null } = {}) {

@@ -9,8 +9,8 @@
 | 11:00 | Task 2 (play) opens |
 | 11:30 | Push to everyone who hasn't played yet |
 | 13:00 | One task left: push. Both tasks left: push and text (at most 1 text per day) |
-| 14:00 | Deadline. Push "See you tomorrow" to anyone who didn't finish (no text) |
-| 14:01 | `closeDay`: records missed days for everyone (sends nothing) |
+| 21:00 | Deadline. Push "See you tomorrow" to anyone who didn't finish (no text) |
+| 21:01 | `closeDay`: records missed days for everyone (sends nothing) |
 
 - **Done** means every task of the day plus the mood answer. If any part is missing, the day counts as missed.
 - A missed day is **repeated**, not skipped: the next day shows the same trial again. The missed day is saved in `MissedDay` with the date, the trial and the tasks that were done.
@@ -21,7 +21,7 @@
 
 | What | File |
 |---|---|
-| Task opening times, reminder offset, deadline, number of trials, missed days allowed, 13:00/14:00 times, when to text | `backend/study-settings.js` |
+| Task opening times, reminder offset, deadline, number of trials, missed days allowed, 13:00/21:00 times, when to text | `backend/study-settings.js` |
 | Every word participants see in reminders | `backend/reminders/templates.js` |
 
 After editing, run:
@@ -49,7 +49,7 @@ Locally, `docker compose up -d` starts both Postgres and Redis.
 
 ```bash
 npm run reminders:run -- stillToDo                    # send the 13:00 reminder now
-npm run reminders:run -- missed --as-if 14:05         # pretend it is 14:05 (nothing is recorded as missed)
+npm run reminders:run -- missed --as-if 21:05         # pretend it is 21:05 (nothing is recorded as missed)
 npm run reminders:run -- release:feed --participant <id>
 ```
 

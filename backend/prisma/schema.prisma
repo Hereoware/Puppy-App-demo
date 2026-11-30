@@ -210,3 +210,13 @@ model NotificationLog {
   @@index([participantId])
   @@index([studyDate, slot])
 }
+
+// Study-wide settings researchers change on the admin page (a single row, id = 1).
+model StudyConfig {
+  id             Int       @id @default(1)
+  // First study day for LONG participants. Null = not set yet: everyone waits
+  // (no trials, no reminders, nothing counts as missed). Someone who enrolls
+  // later starts the day after enrolling instead (FIRST_STUDY_DAY_OFFSET).
+  studyStartDate DateTime? @db.Date
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+}

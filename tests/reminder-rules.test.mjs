@@ -13,7 +13,7 @@ const decide = (slotId, p) => decideReminder(slots[slotId], p, { pet: "Max", set
 const summary = (result) => result.messages.map((m) => `${m.channel}:${m.body}`);
 
 test("slot times come from the task table", () => {
-  assert.deepEqual(Object.values(slots).map((s) => `${s.id}@${s.time}`), ["release:feed@09:30", "release:play@11:30", "stillToDo@13:00", "missed@14:00", "closeDay@14:01"]);
+  assert.deepEqual(Object.values(slots).map((s) => `${s.id}@${s.time}`), ["release:feed@09:30", "release:play@11:30", "stillToDo@13:00", "missed@21:00", "closeDay@21:01"]);
 });
 
 test("release reminders go only to people who haven't done that task", () => {
@@ -32,7 +32,7 @@ test("13:00: one task left = push only; both left = push + text", () => {
   assert.deepEqual(decide("stillToDo", progress(["done", "done"])).messages, []);
 });
 
-test("14:00 (after the deadline): push only, wording by how many were missed", () => {
+test("21:00 (after the deadline): push only, wording by how many were missed", () => {
   const closed = { dayClosed: true };
   assert.deepEqual(summary(decide("missed", progress(["done", "closed"], closed))), ["push:You missed Max's call once today. Max will be waiting for you tomorrow!"]);
   assert.deepEqual(summary(decide("missed", progress(["closed", "closed"], closed))), ["push:You missed Max's call twice today. Max will be waiting for you tomorrow!"]);

@@ -16,7 +16,7 @@
 
 import * as settings from "../study-settings.js";
 import { prisma } from "./prisma.js";
-import { addDays, checkSettings, localDateAndMinutes, parseClock, replayStudyDays, taskStatuses } from "./progress-rules.js";
+import { addDays, checkSettings, firstStudyDateFor, localDateAndMinutes, parseClock, replayStudyDays, taskStatuses } from "./progress-rules.js";
 import { DEFAULT_STUDY_DAY_MINUTES, parseStudyDayMinutes } from "./study-schedule.js";
 
 const DEFAULT_TIME_ZONE = "America/New_York";
@@ -53,6 +53,19 @@ export function publicStudySettings() {
 const asDate = (isoDate) => new Date(`${isoDate}T00:00:00.000Z`);
 const isoOf = (date) => date.toISOString().slice(0, 10);
 
+/** The researchers' study start date ("YYYY-MM-DD"), or null if not set yet. */
+export async function getStudyStartDate(client = prisma) {
+  const config = await client.studyConfig.findUnique({ where: { id: 1 }, select: { studyStartDate: true } });
+  return config?.studyStartDate ? isoOf(config.studyStartDate) : null;
+}
+
+/** Set (YYYY-MM-DD) or clear (null) the study start date. */
+export async function setStudyStartDate(isoDate, client = prisma) {
+  const studyStartDate = isoDate ? asDate(isoDate) : null;
+  await client.studyConfig.upsert({ where: { id: 1 }, create: { id: 1, studyStartDate }, update: { studyStartDate } });
+  return isoDate || null;
+}
+
 /**
  * @param {string|object} participantOrId
  * @param {{ now?: Date, client?: object }} options
@@ -68,7 +81,10 @@ export async function getProgress(participantOrId, { now = new Date(), client = 
   const { date: today, minutes: nowMinutes } = localDateAndMinutes(now, timeZone);
   const quick = isQuickParticipant(participant);
   const enrolledDate = localDateAndMinutes(participant.enrolledAt, timeZone).date;
-  const firstStudyDate = quick ? enrolledDate : addDays(enrolledDate, settings.FIRST_STUDY_DAY_OFFSET);
+  const studyStartDate = quick ? null : await getStudyStartDate(client);
+  const firstStudyDate = firstStudyDateFor({ quick, enrolledDate, studyStartDate, firstDayOffset: settings.FIRST_STUDY_DAY_OFFSET });
+  // Daily mode before the researchers set a start date: wait (nothing counts as missed).
+  const waitingForStart = firstStudyDate === null;
   const deadlineMinutes = parseClock(settings.DAILY_DEADLINE);
   const dayClosed = !quick && nowMinutes >= deadlineMinutes;
 
@@ -81,7 +97,7 @@ export async function getProgress(participantOrId, { now = new Date(), client = 
   const completedTrials = responses.length;
 
   // --- Reconcile missed days, termination and completion (daily mode only) ---
-  if (!quick && participant.status === "ACTIVE") {
+  if (!quick && !waitingForStart && participant.status === "ACTIVE") {
     const { missed, terminatedOn } = replayStudyDays({
       firstStudyDate,
       today,
@@ -152,8 +168,10 @@ export async function getProgress(participantOrId, { now = new Date(), client = 
     endReason: participant.endReason ?? null,
     timeZone,
     studyDate: today,
+    waitingForStart,
+    studyStartDate,
     firstStudyDate,
-    started: today >= firstStudyDate,
+    started: !waitingForStart && today >= firstStudyDate,
     trialNumber,
     totalTrials: settings.TOTAL_TRIALS,
     completedTrials,
@@ -174,6 +192,7 @@ export async function getProgress(participantOrId, { now = new Date(), client = 
  */
 export function whyTrialUnavailable(progress, trialNumber) {
   if (progress.status !== "ACTIVE") return "The study has ended for this participant.";
+  if (progress.waitingForStart) return "The study hasn’t started yet. We’ll let you know when it begins.";
   if (!progress.started) return `The first study day is ${progress.firstStudyDate}.`;
   if (progress.completedToday) return "Today’s trial is already complete.";
   if (progress.dayClosed) return `Today’s tasks closed at ${progress.deadline}.`;

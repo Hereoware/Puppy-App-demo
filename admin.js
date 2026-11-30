@@ -24,6 +24,12 @@ const refreshParticipantsButton = document.querySelector("#refresh-participants"
 const timeframeFilter = document.querySelector("#timeframe-filter");
 const languageSelect = document.querySelector("#admin-language-select");
 const adminPasswordInput = document.querySelector("#admin-password");
+const studyStartInput = document.querySelector("#study-start-input");
+const studyStartCurrent = document.querySelector("#study-start-current");
+const studyStartStatus = document.querySelector("#study-start-status");
+const studyStartSaveButton = document.querySelector("#study-start-save");
+const studyStartClearButton = document.querySelector("#study-start-clear");
+let savedStudyStart = { loaded: false, studyStartDate: null, today: null };
 const ADMIN_TOKEN_KEY = "puppy-admin-session";
 const ADMIN_LANGUAGE_KEY = "puppy-admin-language";
 let parsedOrder = null;
@@ -46,6 +52,21 @@ const translations = {
     passwordLabel: "Researcher password",
     loginButton: "Sign in",
     logoutButton: "Sign out",
+    studyStartTitle: "Study start date",
+    studyStartHelp: "The first study day for every Long participant. Until a date is set, participants see a waiting screen: no trials, no reminders, and nothing counts as missed. Anyone who enrolls on or after this date starts the day after enrolling.",
+    studyStartLabel: "Start date",
+    studyStartSave: "Save start date",
+    studyStartClear: "Clear (back to waiting)",
+    studyStartNote: "Changing the date after the study has begun does not remove missed days that were already recorded.",
+    studyStartNotSet: "Not set: Long participants are waiting.",
+    studyStartIs: "Current start date: {date}",
+    studyStartLoading: "Loading start date…",
+    studyStartSaved: "Saved. Long participants start on {date}.",
+    studyStartCleared: "Cleared. Long participants are waiting again.",
+    studyStartPick: "Pick a date first.",
+    studyStartConfirmChange: "Change the start date from {from} to {to}?",
+    studyStartConfirmClear: "Clear the start date? Long participants will see the waiting screen again.",
+    studyStartFailed: "Could not save the start date.",
     uploadTitle: "Upload a trial order",
     orderFileLabel: "AllVersions CSV",
     orderNameLabel: "Version set name",
@@ -160,6 +181,21 @@ const translations = {
     passwordLabel: "研究者密码",
     loginButton: "登录",
     logoutButton: "退出登录",
+    studyStartTitle: "研究开始日期",
+    studyStartHelp: "所有长时程（Long）参与者的第一个研究日。设定之前，参与者看到等待画面：不能做 trial、不收提醒、也不会记为错过。在这个日期当天或之后才报名的人，从报名第二天开始。",
+    studyStartLabel: "开始日期",
+    studyStartSave: "保存开始日期",
+    studyStartClear: "清除（回到等待）",
+    studyStartNote: "研究开始后再改日期，不会删除已经记录的错过天数。",
+    studyStartNotSet: "尚未设定：长时程参与者正在等待。",
+    studyStartIs: "当前开始日期：{date}",
+    studyStartLoading: "正在读取开始日期…",
+    studyStartSaved: "已保存。长时程参与者从 {date} 开始。",
+    studyStartCleared: "已清除。长时程参与者回到等待状态。",
+    studyStartPick: "请先选择日期。",
+    studyStartConfirmChange: "确定把开始日期从 {from} 改为 {to} 吗？",
+    studyStartConfirmClear: "确定清除开始日期吗？长时程参与者会重新看到等待画面。",
+    studyStartFailed: "开始日期保存失败。",
     uploadTitle: "上传一个 trial order",
     orderFileLabel: "AllVersions CSV",
     orderNameLabel: "版本组名称",
@@ -274,6 +310,21 @@ const translations = {
     passwordLabel: "Contraseña del investigador",
     loginButton: "Iniciar sesión",
     logoutButton: "Cerrar sesión",
+    studyStartTitle: "Fecha de inicio del estudio",
+    studyStartHelp: "El primer día del estudio para todos los participantes de plazo largo. Hasta que se fije una fecha, verán una pantalla de espera: sin ensayos, sin recordatorios y sin días perdidos. Quien se inscriba en esa fecha o después empieza el día siguiente a su inscripción.",
+    studyStartLabel: "Fecha de inicio",
+    studyStartSave: "Guardar fecha",
+    studyStartClear: "Borrar (volver a la espera)",
+    studyStartNote: "Cambiar la fecha después de empezar el estudio no elimina los días perdidos ya registrados.",
+    studyStartNotSet: "Sin fijar: los participantes de plazo largo están esperando.",
+    studyStartIs: "Fecha de inicio actual: {date}",
+    studyStartLoading: "Cargando la fecha de inicio…",
+    studyStartSaved: "Guardado. Los participantes de plazo largo empiezan el {date}.",
+    studyStartCleared: "Borrada. Los participantes de plazo largo vuelven a esperar.",
+    studyStartPick: "Elige una fecha primero.",
+    studyStartConfirmChange: "¿Cambiar la fecha de inicio de {from} a {to}?",
+    studyStartConfirmClear: "¿Borrar la fecha de inicio? Los participantes de plazo largo volverán a ver la pantalla de espera.",
+    studyStartFailed: "No se pudo guardar la fecha de inicio.",
     uploadTitle: "Subir un trial order",
     orderFileLabel: "CSV de AllVersions",
     orderNameLabel: "Nombre del conjunto de versiones",
@@ -468,6 +519,13 @@ function applyTranslations(previousLanguage = null) {
   setText("admin-password-label", t("passwordLabel"));
   setText("admin-login-button", t("loginButton"));
   setText("admin-logout", t("logoutButton"));
+  setText("study-start-title", t("studyStartTitle"));
+  setText("study-start-help", t("studyStartHelp"));
+  setText("study-start-label", t("studyStartLabel"));
+  setText("study-start-save", t("studyStartSave"));
+  setText("study-start-clear", t("studyStartClear"));
+  setText("study-start-note", t("studyStartNote"));
+  renderStudyStart();
   setText("upload-title", t("uploadTitle"));
   setText("order-file-label", t("orderFileLabel"));
   setText("order-name-label", t("orderNameLabel"));
@@ -577,7 +635,7 @@ loginForm.addEventListener("submit", async event => {
     adminPasswordInput.value = "";
     loginStatus.textContent = t("loginSuccess");
     showAdmin(true);
-    await Promise.all([loadOrders(), loadResponses(), loadParticipants()]);
+    await Promise.all([loadOrders(), loadResponses(), loadParticipants(), loadStudyStart()]);
   } catch (error) {
     loginStatus.textContent = error.message;
   } finally {
@@ -641,6 +699,59 @@ importButton.addEventListener("click", async () => {
     status.className = "admin-status is-error";
     importButton.disabled = false;
   }
+});
+
+function renderStudyStart() {
+  if (!studyStartCurrent) return;
+  if (!savedStudyStart.loaded) { studyStartCurrent.textContent = sessionStorage.getItem(ADMIN_TOKEN_KEY) ? t("studyStartLoading") : ""; return; }
+  studyStartCurrent.textContent = savedStudyStart.studyStartDate ? t("studyStartIs", { date: savedStudyStart.studyStartDate }) : t("studyStartNotSet");
+  if (savedStudyStart.today) studyStartInput.min = savedStudyStart.today;
+  studyStartClearButton.disabled = !savedStudyStart.studyStartDate;
+}
+async function loadStudyStart() {
+  try {
+    const response = await fetch("/api/admin/study-start", { headers: adminHeaders() });
+    const result = await response.json();
+    if (await handleUnauthorized(response)) return;
+    if (!response.ok) throw new Error(result.error || t("studyStartFailed"));
+    savedStudyStart = { loaded: true, studyStartDate: result.studyStartDate, today: result.today };
+    studyStartInput.value = result.studyStartDate || "";
+    renderStudyStart();
+  } catch (error) {
+    studyStartStatus.textContent = error.message;
+    studyStartStatus.className = "admin-status is-error";
+  }
+}
+async function saveStudyStart(studyStartDate) {
+  studyStartSaveButton.disabled = true;
+  studyStartClearButton.disabled = true;
+  try {
+    const response = await fetch("/api/admin/study-start", { method: "PUT", headers: adminHeaders(true), body: JSON.stringify({ studyStartDate }) });
+    const result = await response.json();
+    if (await handleUnauthorized(response)) return;
+    if (!response.ok) throw new Error(result.error || t("studyStartFailed"));
+    savedStudyStart = { loaded: true, studyStartDate: result.studyStartDate, today: result.today };
+    studyStartInput.value = result.studyStartDate || "";
+    studyStartStatus.textContent = result.studyStartDate ? t("studyStartSaved", { date: result.studyStartDate }) : t("studyStartCleared");
+    studyStartStatus.className = "admin-status is-success";
+  } catch (error) {
+    studyStartStatus.textContent = error.message;
+    studyStartStatus.className = "admin-status is-error";
+  } finally {
+    studyStartSaveButton.disabled = false;
+    renderStudyStart();
+  }
+}
+studyStartSaveButton.addEventListener("click", () => {
+  const value = studyStartInput.value;
+  if (!value) { studyStartStatus.textContent = t("studyStartPick"); studyStartStatus.className = "admin-status is-error"; return; }
+  if (savedStudyStart.studyStartDate && savedStudyStart.studyStartDate !== value
+    && !window.confirm(t("studyStartConfirmChange", { from: savedStudyStart.studyStartDate, to: value }))) return;
+  saveStudyStart(value);
+});
+studyStartClearButton.addEventListener("click", () => {
+  if (!window.confirm(t("studyStartConfirmClear"))) return;
+  saveStudyStart(null);
 });
 
 async function loadOrders() {
@@ -872,4 +983,4 @@ function exportResponsesCsv() {
 
 applyTranslations();
 showAdmin(Boolean(sessionStorage.getItem(ADMIN_TOKEN_KEY)));
-if (sessionStorage.getItem(ADMIN_TOKEN_KEY)) Promise.all([loadOrders(), loadResponses(), loadParticipants()]);
+if (sessionStorage.getItem(ADMIN_TOKEN_KEY)) Promise.all([loadOrders(), loadResponses(), loadParticipants(), loadStudyStart()]);

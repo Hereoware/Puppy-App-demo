@@ -135,6 +135,19 @@ const neutralCopy = {
   }
 };
 function ac(key) { return authCopy[language][key]; }
+// Waiting screen (Long participants before the researchers' study start date).
+const waitCopy = {
+  en: { title: "{name} is getting ready!", notSet: "The study hasn’t started yet. We’ll let you know when {name}’s first day begins.", dateSet: "{name}’s first study day is {date}. Come back that day!", check: "Check again", checking: "Checking…" },
+  zh: { title: "{name} 正在做准备！", notSet: "研究还没有开始。{name} 的第一天开始时，我们会通知你。", dateSet: "{name} 的第一个研究日是 {date}。那天再回来吧！", check: "重新检查", checking: "正在检查…" },
+  es: { title: "¡{name} se está preparando!", notSet: "El estudio aún no ha comenzado. Te avisaremos cuando empiece el primer día de {name}.", dateSet: "El primer día del estudio de {name} es el {date}. ¡Vuelve ese día!", check: "Comprobar de nuevo", checking: "Comprobando…" }
+};
+function wc(key, vars = {}) { return (waitCopy[language]?.[key] || waitCopy.en[key]).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""); }
+// From the server's progress: is this (Long) participant still before their first study day?
+function studyWaitFrom(progress) {
+  if (!progress || progress.mode !== "daily" || progress.status !== "ACTIVE" || progress.started) return null;
+  return { startDate: progress.firstStudyDate || null };
+}
+let studyStartChecked = false;
 let pendingRecoveryCode = null;
 let firebaseDataPromise = null;
 function isPostgresTrial() {
@@ -294,6 +307,8 @@ async function refreshPostgresSchedule() {
     studyDayMinutes: schedule.studyDayMinutes || DEFAULT_STUDY_DAY_MINUTES
   });
   state = reconciled.state;
+  state.studyWait = studyWaitFrom(schedule.progress);
+  studyStartChecked = true;
   if (reconciled.stale) {
     feedDone = false;
     playDone = false;
@@ -344,6 +359,12 @@ function render() {
   if (state.completedToday) return renderLocked();
   if (state.screen === "recovery-setup") return renderRecoverySetup();
   if (state.screen === "recovery-login") return renderRecoveryLogin();
+  // New or returning participant: ask the server once whether the study has started for them.
+  if (state.screen !== "environment-intro" && state.postgresParticipant && state.participantToken && !studyStartChecked) {
+    studyStartChecked = true;
+    refreshPostgresSchedule().then(render).catch((error) => console.error("Could not check the study start", error));
+  }
+  if (state.studyWait && state.screen !== "environment-intro") return renderWaiting();
   if (state.screen === "environment-intro") return renderEnvironmentIntro();
   if (state.screen === "activities") {
     if (state.currentTrial?.day !== studyDay()) return loadTrialForDay().then(render).catch((error) => { state.screen = "home"; saveState(); render(); showToast(error.message); });
@@ -616,6 +637,20 @@ function renderComplete() {
       if (button.isConnected) button.disabled = false;
     }
   });
+}
+function renderWaiting() {
+  const name = escapeHtml(state.puppyName);
+  const startDate = state.studyWait?.startDate;
+  const locale = language === "zh" ? "zh-CN" : language === "es" ? "es" : "en-US";
+  const dateText = startDate ? new Date(`${startDate}T12:00:00`).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" }) : "";
+  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${wc("title", { name })}</h1><p>${startDate ? wc("dateSet", { name, date: escapeHtml(dateText) }) : wc("notSet", { name })}</p></div><button id="check-start" class="button button-primary button-wide">${wc("check")}</button>${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}</section>`;
+  bindLanguage(); startIdleCycle();
+  document.querySelector("#check-start").addEventListener("click", (event) => {
+    event.currentTarget.disabled = true;
+    event.currentTarget.textContent = wc("checking");
+    refreshPostgresSchedule().then(render).catch((error) => { render(); showToast(error.message || ac("saveFailed")); });
+  });
+  document.querySelector("#manage-recovery-code")?.addEventListener("click", () => { state.screen = "recovery-setup"; state.customRecoveryCodeDraft ||= pendingRecoveryCode || ""; saveState(); render(); });
 }
 function renderLocked() {
   app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span>${languagePicker()}</header><section class="locked-screen">${puppy(state.puppyName, true)}<div class="locked-message"><h1>${nextVisitText("lockedTitle", { name: escapeHtml(state.puppyName) })}</h1><p>${nextVisitText("lockedBody", { name: escapeHtml(state.puppyName) })}</p></div><button id="acknowledge" class="button button-primary button-wide">${t("close")}</button>${isPostgresTrial() ? `<button id="manage-recovery-code" class="text-button">${ac("manageCode")}</button>` : ``}<button id="new-participant" class="text-button">${t("nameEdit")}</button></section>`;

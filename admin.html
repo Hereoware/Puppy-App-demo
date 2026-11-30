@@ -63,6 +63,20 @@
         <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="admin-card" id="study-start-card">
+        <h2 id="study-start-title">Study start date</h2>
+        <p id="study-start-help" class="admin-help">The first study day for every Long participant. Until a date is set, participants see a waiting screen: no trials, no reminders, and nothing counts as missed. Anyone who enrolls on or after this date starts the day after enrolling.</p>
+        <p id="study-start-current" class="study-start-current" aria-live="polite"></p>
+        <label id="study-start-label" for="study-start-input">Start date</label>
+        <input id="study-start-input" type="date" />
+        <div class="study-start-actions">
+          <button id="study-start-save" class="button button-primary" type="button">Save start date</button>
+          <button id="study-start-clear" class="button button-secondary" type="button">Clear (back to waiting)</button>
+        </div>
+        <p id="study-start-note" class="admin-help">Changing the date after the study has begun does not remove missed days that were already recorded.</p>
+        <p id="study-start-status" class="admin-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="admin-card" id="participants-card">
         <div class="admin-section-heading">
           <div>
