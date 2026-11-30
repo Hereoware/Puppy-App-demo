@@ -19,10 +19,19 @@ export function reminderSlots(settings) {
   return slots;
 }
 
+/** "21:00" -> "9:00 PM" (how participants read the deadline). */
+export function clockForPeople(hhmm) {
+  const minutes = parseClock(hhmm);
+  const hours24 = Math.floor(minutes / 60);
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${hours12}:${String(minutes % 60).padStart(2, "0")} ${hours24 < 12 ? "AM" : "PM"}`;
+}
+
 /** "{pet} missed {times}" -> filled in. */
 export function fillTemplate(text, values) {
   const count = values.remaining ?? values.missed ?? 0;
   return String(text)
+    .replaceAll("{deadline}", values.deadline ?? "")
     .replaceAll("{pet}", values.pet ?? "your puppy")
     .replaceAll("{remaining}", String(values.remaining ?? ""))
     .replaceAll("{missed}", String(values.missed ?? ""))
@@ -74,7 +83,7 @@ export function decideReminder(slot, progress, { pet, settings, templates }) {
 
   const left = progress.tasks.filter((task) => task.status !== "done").map((task) => task.key);
   const total = progress.tasks.length;
-  const values = { pet, remaining: left.length, missed: left.length };
+  const values = { pet, remaining: left.length, missed: left.length, deadline: clockForPeople(settings.DAILY_DEADLINE) };
 
   if (slot.kind === "release") {
     if (progress.dayClosed || !left.includes(slot.taskKey)) return { ...none, tasksLeft: left.length };

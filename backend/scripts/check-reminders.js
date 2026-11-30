@@ -48,7 +48,9 @@ function show(slot, left, closed) {
   for (const message of decision.messages) {
     const text = message.title ? `${message.title} — ${message.body}` : message.body;
     console.log(`     ${message.channel.toUpperCase().padEnd(4)} (${message.templateKey}) ${text}`);
-    if (message.templateKey === "default" && keys.length <= 3) warn("uses the default template; add a specific one if this case should read differently.");
+    // Only worth a warning when specific templates exist and this case fell through to the default.
+    const hasSpecific = [...templates.STILL_TO_DO, ...templates.MISSED].some((rule) => !rule.default);
+    if (hasSpecific && message.templateKey === "default" && keys.length <= 3) warn("uses the default template; add a specific one if this case should read differently.");
     if (/\{[a-z]+\}/i.test(text)) warn(`unknown placeholder left in the text: ${text.match(/\{[a-z]+\}/i)[0]}`);
     if (message.channel === "sms") {
       const longest = decideReminder(slot, progressWith(left, { closed }), { pet: LONGEST_PET, settings, templates }).messages.find((m) => m.channel === "sms").body;
