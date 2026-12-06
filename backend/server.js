@@ -33,7 +33,7 @@ app.use(express.json({ limit: "2mb" }));
 // Serve only the app's public files. Do not expose backend source, .env, or node_modules.
 app.get("/", (_request, response) => response.sendFile(path.join(projectRoot, "index.html")));
 app.get("/admin", (_request, response) => response.sendFile(path.join(projectRoot, "admin.html")));
-for (const filename of ["app.js", "admin.js", "trial-order-parser.mjs", "study-days.mjs", "participant-schedule.mjs", "styles.css", "firebase-config.js", "firebase-data.js", "manifest.webmanifest", "manifest-short.webmanifest", "service-worker.js"]) {
+for (const filename of ["app.js", "phaser-bridge.js", "admin.js", "trial-order-parser.mjs", "study-days.mjs", "participant-schedule.mjs", "styles.css", "firebase-config.js", "firebase-data.js", "manifest.webmanifest", "manifest-short.webmanifest", "service-worker.js"]) {
   app.get(`/${filename}`, (_request, response) => response.sendFile(path.join(projectRoot, filename)));
 }
 app.use("/icons", express.static(path.join(projectRoot, "icons"), { dotfiles: "deny", index: false }));
