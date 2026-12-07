@@ -1,12 +1,69 @@
-﻿(() => {
+﻿// Puppy playroom (feeding + play) drawn with Phaser.
+//
+// File map:
+//   1. Settings and file locations
+//   2. THE DOG: layer list, pivots, anchors and actions (swap the dog here)
+//   3. Room, props, HUD and effects (look only)
+//   4. Game rules (createScene): counts, flags, completion callbacks; unchanged
+//   5. Loading Phaser and mounting the scene
+//
+// The rules in section 4 are Ningzhi's original logic. Sections 2 and 3 only
+// change how things look. See PHASER_INTEGRATION.md, "Swapping the dog".
+(() => {
   const ACTIVE = {
     game: null,
     mount: null,
+    resizeObserver: null,
   };
 
   const FOOD_REQUIRED = 4;
   const TUG_REQUIRED = 3;
   const FETCH_REQUIRED = 2;
+
+  // ---------------------------------------------------------------------------
+  // 1. Settings and file locations (paths are relative to index.html)
+  // ---------------------------------------------------------------------------
+  const PHASER_SRC = "vendor/phaser-3.90.0.min.js";
+  const DOG_DIR = "assets/puppy/";
+  const PROP_DIR = "assets/playroom/";
+  const PROP_FILES = ["carrot", "fish", "bowl", "rope", "disc", "heart", "sparkle"];
+  const FONT = '"Avenir Next", Inter, "Segoe UI", system-ui, sans-serif';
+
+  // Set per mount: DPR = screen pixel density (max 2); TEX = how sharp the SVGs
+  // are rendered. Pictures are shown at scale 1 / TEX so 1 SVG unit = 1 scene px.
+  let DPR = 1;
+  let TEX = 1;
+
+  // ---------------------------------------------------------------------------
+  // 2. THE DOG
+  //
+  // Every layer is a full-size picture with the same canvas size (240 x 260),
+  // so the layers line up when stacked. To swap in new art, keep the same file
+  // names (or edit this list), and update pivots and anchors to match.
+  //   pivot  = the point (in canvas pixels) the layer turns around
+  //   inHead = the layer moves with the head (tilts, chews, tug pulls)
+  //   hidden = starts hidden (shown by actions: tongue, happy eyes)
+  // ---------------------------------------------------------------------------
+  const DOG_RIG = {
+    size: { width: 240, height: 260 },
+    feet: { x: 120, y: 250 }, // stands on the floor here
+    neck: { x: 120, y: 150 }, // the head turns around here
+    layers: [
+      { key: "tail", file: "tail.svg", pivot: [172, 232] },
+      { key: "body", file: "body.svg" },
+      { key: "legLeft", file: "leg-left.svg", pivot: [94, 180] },
+      { key: "legRight", file: "leg-right.svg", pivot: [146, 180] },
+      { key: "face", file: "head.svg", inHead: true },
+      { key: "tongue", file: "tongue.svg", inHead: true, hidden: true },
+      { key: "earLeft", file: "ear-left.svg", inHead: true, pivot: [84, 50] },
+      { key: "earRight", file: "ear-right.svg", inHead: true, pivot: [156, 50] },
+      { key: "eyes", file: "eyes.svg", inHead: true, pivot: [120, 92] },
+      { key: "eyesHappy", file: "eyes-happy.svg", inHead: true, hidden: true },
+    ],
+    // Points other things attach to: food flies to the mouth, the disc is
+    // carried in the mouth, hearts rise from the top of the head.
+    anchors: { mouth: [120, 132], headTop: [120, 34] },
+  };
 
   function getPhaser() {
     return window.Phaser;
@@ -21,6 +78,7 @@
   }
 
   function destroyActiveGame() {
+    ACTIVE.resizeObserver?.disconnect();
     if (ACTIVE.game) {
       ACTIVE.game.destroy(true);
     }
@@ -31,57 +89,264 @@
     }
     ACTIVE.game = null;
     ACTIVE.mount = null;
+    ACTIVE.resizeObserver = null;
   }
 
   function makePalette(trial) {
     return {
-      skyTop: 0xa9dcff,
-      skyBottom: 0xf5fbff,
-      cloud: 0xffffff,
-      wallTop: 0xfff1df,
-      wallBottom: 0xf6dcc2,
-      wallpaperDot: 0xf4cfb1,
-      floor: 0xe6c28e,
-      floorShadow: 0xcd9a65,
+      wallTop: 0xfff6ea,
+      wallBottom: 0xf8e1c8,
+      wallStripe: 0xffffff,
+      skirting: 0xf0d0ad,
+      floorTop: 0xeac792,
+      floorBottom: 0xd9a96e,
+      floorLine: 0xc38f57,
+      skyTop: 0x9fd6ff,
+      skyBottom: 0xe8f6ff,
+      hill: 0x9fd88a,
+      hillDark: 0x7cc06c,
+      windowFrame: 0xfffaf2,
+      frameShadow: 0xe4cdb6,
+      curtain: 0xffc9a3,
+      curtainShadow: 0xf0ad80,
+      plantLeaf: 0x6ca66f,
+      wood: 0xc38b5c,
+      woodDark: 0x9a6640,
       rugOuter: 0x8dd9d1,
       rugInner: 0xd9f7f3,
-      windowFrame: 0xf7f5ef,
-      frameShadow: 0xd2cfca,
-      curtain: 0xffc79f,
-      curtainShadow: 0xedaa78,
-      plantLeaf: 0x6ca66f,
-      pot: 0xc78654,
-      shelf: 0xae7650,
-      shelfShadow: 0x8f5f3f,
-      toyBox: 0xb8744c,
-      toyBoxLip: 0x91583b,
-      lampGlow: 0xfff2b9,
-      bowl: 0xd7e6f5,
-      bowlTrim: 0x90abc0,
       bowlFood: trial?.t === 1 ? 0xf6923d : 0x85a0bc,
-      dogFur: 0xe0ad63,
-      dogFurShade: 0xc98c42,
-      dogFurLight: 0xf4d498,
-      ear: 0xb27637,
-      nose: 0x50382c,
-      eye: 0x2c241f,
-      tongue: 0xff8da0,
-      collar: 0x5b7cff,
-      collarTag: 0xffd363,
       text: 0x5a4637,
+      textSoft: 0x8a7565,
       bubble: 0xfffbf6,
-      bubbleBorder: 0xe8d6c7,
+      bubbleBorder: 0xeed9c6,
       accent: trial?.a === 1 ? 0xf18f52 : 0x5b7cff,
-      rope: 0x9b6a45,
-      ropeBand: 0xffb56e,
-      disc: 0x5a7cff,
-      discInner: 0xe6eeff,
       heart: 0xff8097,
       sparkle: 0xffee98,
-      progressBg: 0xffffff,
-      progressFill: 0x7ecb7c,
+      progressFill: 0x8fd26e,
+      activeChip: 0xffe1c7,
+      idleChip: 0xf1ede8,
     };
   }
+
+  // Where everything sits. Visual only: the rules in createScene read these.
+  function layoutFor(width, height) {
+    const playH = height - 150; // the bottom 150px hold the hint and the dock
+    return {
+      playH,
+      floorY: playH * 0.62,
+      dog: { x: width * 0.52, y: playH * 0.86 },
+      dogScale: clamp((width * 0.42) / DOG_RIG.size.width, 0.5, 1.05),
+      bowl: { x: width * 0.15, y: playH * 0.75 },
+      tray: { x: width * 0.85, y: playH * 0.67 },
+      rope: { x: width * 0.36, y: playH * 0.95 },
+      disc: { x: width * 0.82, y: playH * 0.95 },
+      fetchLand: { x: width * 0.16, y: playH * 0.93 },
+      speech: { x: width * 0.76, y: playH * 0.52 },
+      hintY: height - 142,
+      dockY: height - 88,
+    };
+  }
+
+  function text(scene, x, y, value, style = {}) {
+    return scene.add.text(x, y, value, {
+      fontFamily: FONT,
+      fontSize: "13px",
+      fontStyle: "700",
+      color: "#5a4637",
+      resolution: DPR,
+      ...style,
+    });
+  }
+
+  function art(scene, x, y, key, size = 1) {
+    return scene.add.image(x, y, key).setScale(size / TEX);
+  }
+
+  function preloadArt(scene) {
+    const Phaser = getPhaser();
+    for (const layer of DOG_RIG.layers) {
+      scene.load.svg(`dog:${layer.key}`, `${DOG_DIR}${layer.file}`, { scale: TEX });
+    }
+    for (const name of PROP_FILES) {
+      scene.load.svg(`prop:${name}`, `${PROP_DIR}${name}.svg`, { scale: TEX });
+    }
+    scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file) => console.warn("Playroom art did not load:", file?.src));
+  }
+
+  function worldPoint(container, x, y) {
+    const point = container.getWorldTransformMatrix().transformPoint(x, y, { x: 0, y: 0 });
+    return { x: point.x, y: point.y };
+  }
+
+  // Builds the dog from DOG_RIG and gives it a fixed set of actions:
+  //   idle (always running): breathing, blinking, ear sway, tail wag
+  //     (tail speed comes from the trial's E score, same formula as before)
+  //   play("pet" | "eat" | "tug" | "fetch" | "happy")
+  //   setRunning(true / false) while chasing the disc
+  //   anchor("mouth" | "headTop") gives a point in scene coordinates
+  // New art (frame-by-frame sheets or a skeleton) only has to provide the same
+  // actions and anchors; the game rules call nothing else.
+  function createPuppy(scene, x, y, palette, energyScore, scale) {
+    const { size, feet, neck } = DOG_RIG;
+    const dog = scene.add.container(x, y);
+    const rig = scene.add.container(0, 0).setScale(scale);
+    const head = scene.add.container(neck.x - feet.x, neck.y - feet.y);
+    const parts = { head };
+
+    rig.add(scene.add.ellipse(0, 2, 196, 26, 0x6b4a2b, 0.16));
+    for (const layer of DOG_RIG.layers) {
+      const [px, py] = layer.pivot || [size.width / 2, size.height / 2];
+      const base = layer.inHead ? neck : feet;
+      const image = scene.add.image(px - base.x, py - base.y, `dog:${layer.key}`)
+        .setOrigin(px / size.width, py / size.height)
+        .setScale(1 / TEX)
+        .setVisible(!layer.hidden);
+      if (layer.inHead && !head.parentContainer) rig.add(head);
+      (layer.inHead ? head : rig).add(image);
+      parts[layer.key] = image;
+    }
+    if (!head.parentContainer) rig.add(head);
+
+    const petZone = scene.add.zone(0, -size.height / 2 + 6, 210, 250).setOrigin(0.5);
+    petZone.setInteractive({ cursor: "pointer" });
+    rig.add(petZone);
+    dog.add(rig);
+
+    const k = 1 / TEX;
+    const restHeadY = head.y;
+
+    // Idle loop.
+    const tailTween = scene.tweens.add({
+      targets: parts.tail,
+      angle: { from: -14, to: 18 },
+      duration: clamp(1700 - ((energyScore ?? 6) * 100), 320, 1500),
+      ease: "Sine.InOut",
+      yoyo: true,
+      repeat: -1,
+    });
+    scene.tweens.add({ targets: rig, scaleY: scale * 1.018, duration: 1400, ease: "Sine.InOut", yoyo: true, repeat: -1 });
+    scene.tweens.add({ targets: parts.eyes, scaleY: k * 0.12, hold: 90, duration: 110, yoyo: true, repeat: -1, repeatDelay: 2600 });
+    scene.tweens.add({ targets: parts.earLeft, angle: { from: -3, to: 3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
+    scene.tweens.add({ targets: parts.earRight, angle: { from: 3, to: -3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
+
+    // One tween per "channel" so a new reaction replaces the old one cleanly.
+    const channels = {};
+    const timers = {};
+    function channel(name, config, reset) {
+      channels[name]?.stop();
+      reset?.();
+      channels[name] = scene.tweens.add({ ...config, onComplete: () => reset?.() });
+    }
+    function later(name, ms, fn) {
+      timers[name]?.remove(false);
+      timers[name] = scene.time.delayedCall(ms, fn);
+    }
+    const resetHead = () => { head.y = restHeadY; head.angle = 0; };
+    const resetHop = () => { rig.y = 0; };
+    const resetEars = () => { parts.earLeft.angle = 0; parts.earRight.angle = 0; };
+    const resetLegs = () => { parts.legLeft.angle = 0; parts.legRight.angle = 0; };
+
+    function hop(height, times, duration = 170) {
+      channel("hop", { targets: rig, y: -height, duration, ease: "Quad.Out", yoyo: true, repeat: times - 1 }, resetHop);
+    }
+    function happyFace(ms) {
+      parts.eyes.setVisible(false);
+      parts.eyesHappy.setVisible(true);
+      later("face", ms, () => { parts.eyes.setVisible(true); parts.eyesHappy.setVisible(false); });
+    }
+    function tongue(ms) {
+      parts.tongue.setVisible(true);
+      later("tongue", ms, () => parts.tongue.setVisible(false));
+    }
+    function wagFaster(ms, speed = 3.2) {
+      tailTween.timeScale = speed;
+      later("wag", ms, () => { tailTween.timeScale = 1; });
+    }
+    function flapEars(angle, times) {
+      channel("ears", { targets: parts.earLeft, angle: -angle, duration: 120, yoyo: true, repeat: times - 1, ease: "Sine.InOut",
+        onUpdate: () => { parts.earRight.angle = -parts.earLeft.angle; } }, resetEars);
+    }
+
+    const ACTIONS = {
+      pet() {
+        channel("head", { targets: head, angle: { from: -6, to: 10 }, duration: 160, yoyo: true, repeat: 1, ease: "Sine.InOut" }, resetHead);
+        hop(8, 1);
+        flapEars(12, 2);
+        happyFace(800);
+        tongue(500);
+        wagFaster(900);
+      },
+      eat() {
+        channel("head", { targets: head, y: restHeadY + 5, angle: { from: 4, to: -6 }, duration: 110, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
+        happyFace(520);
+        wagFaster(600, 2.4);
+      },
+      tug() {
+        channel("head", { targets: head, angle: { from: -10, to: 12 }, duration: 120, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
+        channel("legs", { targets: parts.legLeft, angle: -10, duration: 140, yoyo: true, repeat: 1,
+          onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }, resetLegs);
+        flapEars(10, 2);
+        wagFaster(800);
+      },
+      fetch() {
+        hop(16, 1, 190);
+        channel("legs", { targets: parts.legRight, angle: -22, duration: 150, yoyo: true, repeat: 1 }, resetLegs);
+        flapEars(16, 2);
+        happyFace(700);
+        tongue(600);
+        wagFaster(1000);
+      },
+      happy() {
+        hop(14, 2, 180);
+        channel("head", { targets: head, angle: { from: -6, to: 12 }, duration: 160, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
+        channel("legs", { targets: parts.legLeft, angle: 26, duration: 150, yoyo: true, repeat: 2 }, resetLegs);
+        flapEars(20, 3);
+        happyFace(1300);
+        tongue(1100);
+        wagFaster(1500, 4);
+      },
+    };
+
+    let running = null;
+    return {
+      dog,
+      rig,
+      head,
+      tongue: parts.tongue,
+      tail: parts.tail,
+      earLeft: parts.earLeft,
+      earRight: parts.earRight,
+      eyes: parts.eyes,
+      frontLeg: parts.legLeft,
+      rearLeg: parts.legRight,
+      petZone,
+      play(action) {
+        (ACTIONS[action] || ACTIONS.pet)();
+      },
+      setRunning(on) {
+        running?.forEach((tween) => tween.stop());
+        running = null;
+        resetLegs();
+        resetHop();
+        if (!on) return;
+        tongue(1400);
+        wagFaster(1400, 4);
+        running = [
+          scene.tweens.add({ targets: parts.legLeft, angle: { from: -18, to: 18 }, duration: 110, yoyo: true, repeat: -1,
+            onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }),
+          scene.tweens.add({ targets: rig, y: -7, duration: 110, ease: "Quad.Out", yoyo: true, repeat: -1 }),
+        ];
+      },
+      anchor(name) {
+        const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;
+        return worldPoint(head, ax - neck.x, ay - neck.y);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Room, props, HUD and effects
+  // ---------------------------------------------------------------------------
   function drawRoundedPanel(scene, x, y, width, height, radius, fillColor, fillAlpha = 1, strokeColor = null, strokeWidth = 0) {
     const graphics = scene.add.graphics();
     if (strokeColor !== null && strokeWidth > 0) {
@@ -97,17 +362,16 @@
 
   function burstHearts(scene, x, y, palette, count = 5) {
     for (let index = 0; index < count; index += 1) {
-      const heart = scene.add.text(x + ((index - (count / 2)) * 13), y, "♥", {
-        fontFamily: "Inter, Segoe UI, sans-serif",
-        fontSize: "18px",
-        color: colorHex(palette.heart),
-      }).setOrigin(0.5);
+      const size = 0.55 + ((index % 3) * 0.12);
+      const heart = art(scene, x + ((index - ((count - 1) / 2)) * 15), y, "prop:heart", size).setAlpha(0.95);
       scene.tweens.add({
         targets: heart,
-        y: y - 32 - (index * 4),
-        x: heart.x + (index % 2 === 0 ? -8 : 8),
+        y: y - 44 - (index * 6),
+        x: heart.x + (index % 2 === 0 ? -10 : 10),
         alpha: 0,
-        duration: 860,
+        scale: heart.scale * 1.25,
+        duration: 950,
+        delay: index * 40,
         ease: "Cubic.Out",
         onComplete: () => heart.destroy(),
       });
@@ -116,18 +380,15 @@
 
   function sparkleBurst(scene, x, y, palette, count = 4) {
     for (let index = 0; index < count; index += 1) {
-      const sparkle = scene.add.text(x, y, "✦", {
-        fontFamily: "Inter, Segoe UI, sans-serif",
-        fontSize: "16px",
-        color: colorHex(palette.sparkle),
-      }).setOrigin(0.5);
-      const offsetX = -18 + (index * 12);
+      const sparkle = art(scene, x, y, "prop:sparkle", 0.5);
+      const angle = ((Math.PI * 2) / count) * index - Math.PI / 2;
       scene.tweens.add({
         targets: sparkle,
-        x: x + offsetX,
-        y: y - 18 - (index * 5),
+        x: x + Math.cos(angle) * 26,
+        y: y + Math.sin(angle) * 22 - 8,
         alpha: 0,
-        scale: 1.4,
+        scale: sparkle.scale * 1.5,
+        angle: 90,
         duration: 620,
         ease: "Quad.Out",
         onComplete: () => sparkle.destroy(),
@@ -135,301 +396,244 @@
     }
   }
 
-  function drawRoom(scene, width, height, palette) {
-    const graphics = scene.add.graphics();
-    graphics.fillGradientStyle(0xfff4e7, 0xfff4e7, palette.wallBottom, palette.wallBottom, 1);
-    graphics.fillRect(0, 0, width, height * 0.72);
-    graphics.fillStyle(palette.wallpaperDot, 0.22);
-    for (let row = 0; row < 6; row += 1) {
-      for (let col = 0; col < 5; col += 1) {
-        const px = width * (0.12 + (col * 0.18));
-        const py = height * (0.11 + (row * 0.09));
-        graphics.fillCircle(px, py, 6);
-        graphics.fillCircle(px - 10, py + 8, 4);
-        graphics.fillCircle(px + 10, py + 8, 4);
+  function createFoodBag(scene, x, y, title, trialFood, bagColor, textColor, palette) {
+    const bag = scene.add.container(x, y);
+    const g = scene.add.graphics();
+    g.fillStyle(bagColor, 1);
+    g.fillRoundedRect(-24, -34, 48, 68, 8);
+    g.fillStyle(0xffffff, 0.22);
+    g.fillRoundedRect(-24, -34, 48, 10, { tl: 8, tr: 8, bl: 0, br: 0 });
+    g.fillStyle(0x000000, 0.08);
+    g.fillRect(14, -24, 6, 58);
+    bag.add([
+      g,
+      text(scene, 0, -12, title, { fontSize: "9px", fontStyle: "900", color: textColor }).setOrigin(0.5),
+      createFoodPiece(scene, trialFood, 0, 12, palette, 0.9),
+    ]);
+    return bag;
+  }
+
+  function drawRoom(scene, width, height, palette, layout) {
+    const { floorY } = layout;
+    const g = scene.add.graphics();
+    // Wall with soft stripes.
+    g.fillGradientStyle(palette.wallTop, palette.wallTop, palette.wallBottom, palette.wallBottom, 1);
+    g.fillRect(0, 0, width, floorY);
+    g.fillStyle(palette.wallStripe, 0.32);
+    for (let x = 8; x < width; x += 30) g.fillRect(x, 0, 12, floorY);
+    // Floor boards.
+    g.fillGradientStyle(palette.floorTop, palette.floorTop, palette.floorBottom, palette.floorBottom, 1);
+    g.fillRect(0, floorY, width, height - floorY);
+    g.lineStyle(2, palette.floorLine, 0.22);
+    for (let row = 1; row < 9; row += 1) {
+      const y = floorY + ((height - floorY) * ((row / 9) ** 1.35));
+      g.lineBetween(0, y, width, y);
+      const offset = (row % 2) * 60;
+      for (let x = offset + 40; x < width; x += 120) {
+        const nextY = floorY + ((height - floorY) * (((row + 1) / 9) ** 1.35));
+        g.lineBetween(x, y, x, nextY);
       }
     }
-    graphics.fillStyle(palette.floor, 1);
-    graphics.fillRect(0, height * 0.72, width, height * 0.28);
-    graphics.fillStyle(palette.floorShadow, 0.35);
-    graphics.fillRect(0, height * 0.72, width, 12);
+    // Skirting board.
+    g.fillStyle(palette.skirting, 1);
+    g.fillRect(0, floorY - 10, width, 12);
+    g.fillStyle(palette.floorLine, 0.35);
+    g.fillRect(0, floorY + 2, width, 3);
 
-    scene.add.ellipse(width * 0.78, height * 0.16, width * 0.24, height * 0.12, palette.lampGlow, 0.35);
+    // Window with sky, clouds and hills.
+    const wx = width * 0.07;
+    const wy = layout.playH * 0.15;
+    const ww = width * 0.34;
+    const wh = layout.playH * 0.3;
+    drawRoundedPanel(scene, wx - 6, wy - 6, ww + 12, wh + 12, 18, palette.windowFrame, 1, palette.frameShadow, 3);
+    const glass = scene.add.graphics();
+    glass.fillGradientStyle(palette.skyTop, palette.skyTop, palette.skyBottom, palette.skyBottom, 1);
+    glass.fillRoundedRect(wx, wy, ww, wh, 13);
+    glass.fillStyle(0xffffff, 0.9);
+    glass.fillEllipse(wx + ww * 0.3, wy + wh * 0.3, ww * 0.32, wh * 0.13);
+    glass.fillEllipse(wx + ww * 0.42, wy + wh * 0.24, ww * 0.22, wh * 0.14);
+    glass.fillEllipse(wx + ww * 0.75, wy + wh * 0.45, ww * 0.22, wh * 0.09);
+    glass.fillStyle(palette.hillDark, 1);
+    glass.fillEllipse(wx + ww * 0.25, wy + wh * 0.98, ww * 0.9, wh * 0.42);
+    glass.fillStyle(palette.hill, 1);
+    glass.fillEllipse(wx + ww * 0.8, wy + wh * 1.0, ww * 0.95, wh * 0.36);
+    glass.fillStyle(palette.windowFrame, 1);
+    glass.fillRect(wx + ww / 2 - 3, wy, 6, wh);
+    glass.fillRect(wx, wy + wh * 0.5 - 3, ww, 6);
+    const mask = scene.make.graphics({ add: false });
+    mask.fillStyle(0xffffff);
+    mask.fillRoundedRect(wx, wy, ww, wh, 13);
+    glass.setMask(mask.createGeometryMask());
+    // Curtains and rail.
+    const curtains = scene.add.graphics();
+    curtains.fillStyle(palette.woodDark, 1);
+    curtains.fillRoundedRect(wx - 22, wy - 18, ww + 44, 7, 3);
+    for (const side of [-1, 1]) {
+      const cx = side < 0 ? wx - 16 : wx + ww - 10;
+      curtains.fillStyle(palette.curtain, 1);
+      curtains.fillRoundedRect(cx, wy - 14, 26, wh + 34, { tl: 4, tr: 4, bl: 13, br: 13 });
+      curtains.fillStyle(palette.curtainShadow, 0.5);
+      curtains.fillRect(cx + 7, wy - 12, 3, wh + 28);
+      curtains.fillRect(cx + 16, wy - 12, 3, wh + 28);
+    }
 
-    drawRoundedPanel(scene, width * 0.15, height * 0.14, width * 0.28, height * 0.21, 20, palette.windowFrame, 1, palette.frameShadow, 3);
-    const windowGlass = scene.add.graphics();
-    windowGlass.fillGradientStyle(palette.skyTop, palette.skyTop, palette.skyBottom, palette.skyBottom, 1);
-    windowGlass.fillRoundedRect(width * 0.17, height * 0.16, width * 0.24, height * 0.17, 16);
-    windowGlass.fillStyle(0xffffff, 0.78);
-    windowGlass.fillEllipse(width * 0.24, height * 0.2, 46, 18);
-    windowGlass.fillEllipse(width * 0.3, height * 0.19, 34, 16);
-    windowGlass.fillCircle(width * 0.35, height * 0.2, 18);
-    windowGlass.fillStyle(0x9cd888, 1);
-    windowGlass.fillRect(width * 0.17, height * 0.28, width * 0.24, height * 0.05);
-    windowGlass.fillStyle(0x7abd69, 1);
-    windowGlass.fillEllipse(width * 0.28, height * 0.31, width * 0.18, height * 0.05);
+    // Framed paw picture.
+    const fx = width * 0.64;
+    const fy = layout.playH * 0.17;
+    const fw = width * 0.22;
+    const fh = layout.playH * 0.17;
+    drawRoundedPanel(scene, fx, fy, fw, fh, 10, palette.wood, 1, palette.woodDark, 3);
+    drawRoundedPanel(scene, fx + 7, fy + 7, fw - 14, fh - 14, 6, 0xfff8ee, 1);
+    const paw = scene.add.graphics();
+    const pcx = fx + fw / 2;
+    const pcy = fy + fh / 2 + 4;
+    const pr = Math.min(fw, fh) * 0.13;
+    paw.fillStyle(0xf2a48c, 1);
+    paw.fillEllipse(pcx, pcy + pr * 0.4, pr * 2.3, pr * 1.9);
+    for (const [dx, dy] of [[-1.25, -0.9], [-0.45, -1.55], [0.45, -1.55], [1.25, -0.9]]) {
+      paw.fillCircle(pcx + dx * pr, pcy + dy * pr, pr * 0.48);
+    }
 
-    const curtainLeft = scene.add.graphics();
-    curtainLeft.fillStyle(palette.curtain, 1);
-    curtainLeft.fillRoundedRect(width * 0.11, height * 0.15, width * 0.07, height * 0.23, 18);
-    curtainLeft.fillStyle(palette.curtainShadow, 0.45);
-    for (let fold = 0; fold < 4; fold += 1) curtainLeft.fillRect(width * (0.12 + (fold * 0.016)), height * 0.16, width * 0.008, height * 0.21);
-    const curtainRight = scene.add.graphics();
-    curtainRight.fillStyle(palette.curtain, 1);
-    curtainRight.fillRoundedRect(width * 0.4, height * 0.15, width * 0.07, height * 0.23, 18);
-    curtainRight.fillStyle(palette.curtainShadow, 0.45);
-    for (let fold = 0; fold < 4; fold += 1) curtainRight.fillRect(width * (0.41 + (fold * 0.016)), height * 0.16, width * 0.008, height * 0.21);
+    // "GOOD DOG" sign.
+    const sx = width * 0.75;
+    const sy = layout.playH * 0.44;
+    const sign = scene.add.graphics();
+    sign.lineStyle(2, palette.woodDark, 1);
+    sign.lineBetween(sx - 22, sy - 26, sx, sy - 38);
+    sign.lineBetween(sx + 22, sy - 26, sx, sy - 38);
+    sign.fillStyle(palette.woodDark, 1);
+    sign.fillCircle(sx, sy - 38, 3);
+    drawRoundedPanel(scene, sx - width * 0.11, sy - 26, width * 0.22, 28, 9, 0x7a5a4b, 1, 0x5f4438, 2);
+    text(scene, sx, sy - 12, "GOOD DOG", { fontSize: `${Math.round(clamp(width * 0.03, 10, 14))}px`, fontStyle: "900", color: "#fff7e9" }).setOrigin(0.5);
 
-    drawRoundedPanel(scene, width * 0.08, height * 0.49, width * 0.26, height * 0.12, 26, 0xd0a075, 1, 0x955f40, 4);
-    drawRoundedPanel(scene, width * 0.1, height * 0.51, width * 0.22, height * 0.08, 22, 0xf0dbc4, 1);
-    drawRoundedPanel(scene, width * 0.13, height * 0.53, width * 0.16, height * 0.04, 20, 0xfff8ec, 1);
+    // Rug under the dog.
+    const rug = scene.add.graphics();
+    rug.fillStyle(palette.rugOuter, 1);
+    rug.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.66, layout.playH * 0.12);
+    rug.fillStyle(palette.rugInner, 1);
+    rug.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.54, layout.playH * 0.08);
 
-    drawRoundedPanel(scene, width * 0.66, height * 0.13, width * 0.2, height * 0.025, 10, palette.shelf, 1, palette.shelfShadow, 2);
-    scene.add.circle(width * 0.71, height * 0.11, 10, 0xffd56f);
-    scene.add.text(width * 0.76, height * 0.11, "★", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "18px", color: "#ffb24d" }).setOrigin(0.5);
-    scene.add.circle(width * 0.82, height * 0.11, 11, 0x8bc6ff);
-
-    drawRoundedPanel(scene, width * 0.74, height * 0.19, width * 0.16, height * 0.1, 18, 0xfffbf6, 1, palette.frameShadow, 3);
-    scene.add.text(width * 0.82, height * 0.24, "🐾", { fontFamily: "Segoe UI Emoji, Inter, sans-serif", fontSize: `${Math.round(width * 0.055)}px` }).setOrigin(0.5);
-
-    drawRoundedPanel(scene, width * 0.43, height * 0.78, width * 0.18, height * 0.08, 40, palette.rugOuter, 1);
-    drawRoundedPanel(scene, width * 0.455, height * 0.795, width * 0.13, height * 0.05, 28, palette.rugInner, 1);
-
-    const carrotBag = scene.add.container(width * 0.83, height * 0.56);
-    carrotBag.add([
-      scene.add.rectangle(0, 0, 70, 116, 0xf2c472).setOrigin(0.5),
-      scene.add.rectangle(0, -50, 28, 12, 0xfdf2db).setAngle(4),
-      scene.add.text(0, -22, "CARROT", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "14px", fontStyle: "800", color: "#8c5a2f" }).setOrigin(0.5),
-      createFoodPiece(scene, { t: 1 }, -8, 18, palette, 1.4),
-      createFoodPiece(scene, { t: 1 }, 12, 10, palette, 1.2),
-    ]);
-
-    const fishBag = scene.add.container(width * 0.85, height * 0.69);
-    fishBag.add([
-      scene.add.rectangle(0, 0, 66, 98, 0x92b9da).setOrigin(0.5),
-      scene.add.rectangle(0, -41, 24, 10, 0xf9ead1).setAngle(-4),
-      scene.add.text(0, -17, "FISH", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "14px", fontStyle: "800", color: "#38556f" }).setOrigin(0.5),
-      createFoodPiece(scene, { t: 0 }, -8, 20, palette, 1.2),
-      createFoodPiece(scene, { t: 0 }, 10, 12, palette, 1.0),
-    ]);
-
-    drawRoundedPanel(scene, width * 0.45, height * 0.06, width * 0.17, height * 0.04, 18, 0x6f5347, 1, 0x533c33, 2);
-    scene.add.text(width * 0.535, height * 0.08, "GOOD DOG", {
-      fontFamily: "Inter, Segoe UI, sans-serif",
-      fontSize: `${Math.round(width * 0.026)}px`,
-      fontStyle: "800",
-      color: "#fff7e9",
-    }).setOrigin(0.5);
-
-    scene.tweens.add({ targets: [carrotBag, fishBag], y: "+=4", duration: 1800, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    // Food bags (both foods, as in the original room).
+    const carrotBag = createFoodBag(scene, width * 0.08, floorY + 2, "CARROT", { t: 1 }, 0xf2c472, "#8c5a2f", palette);
+    const fishBag = createFoodBag(scene, width * 0.22, floorY + 8, "FISH", { t: 0 }, 0x92b9da, "#38556f", palette);
+    carrotBag.setScale(0.9);
+    fishBag.setScale(0.82);
 
     return { carrotBag, fishBag };
-  }
-  function createGoldenRetriever(scene, x, y, palette, energyScore) {
-    const dog = scene.add.container(x, y);
-    const tail = scene.add.ellipse(-98, -20, 54, 18, palette.dogFurShade).setAngle(-18);
-    const tailFluff = scene.add.ellipse(-112, -20, 26, 12, palette.dogFurLight).setAngle(-18);
-    const bodyBack = scene.add.ellipse(-22, 4, 136, 86, palette.dogFurShade);
-    const body = scene.add.ellipse(0, 0, 144, 92, palette.dogFur);
-    const chest = scene.add.ellipse(34, 12, 56, 58, palette.dogFurLight);
-    const fluff = scene.add.ellipse(10, -10, 74, 42, palette.dogFurLight, 0.72);
-    const hindLeg = scene.add.rectangle(-40, 58, 20, 44, palette.dogFurShade).setOrigin(0.5, 1);
-    const rearLeg = scene.add.rectangle(-8, 60, 22, 48, palette.dogFur).setOrigin(0.5, 1);
-    const frontLeg = scene.add.rectangle(28, 58, 22, 54, palette.dogFurLight).setOrigin(0.5, 1);
-    const paw = scene.add.ellipse(28, 60, 26, 12, palette.dogFurShade);
-
-    const head = scene.add.container(94, -20);
-    const earLeft = scene.add.ellipse(-26, -10, 26, 56, palette.ear).setAngle(-26);
-    const earRight = scene.add.ellipse(16, -6, 24, 48, palette.ear).setAngle(22);
-    const neckFluff = scene.add.ellipse(-24, 18, 36, 28, palette.dogFurLight);
-    const face = scene.add.ellipse(0, 0, 92, 80, palette.dogFur);
-    const faceGlow = scene.add.ellipse(6, -8, 44, 34, palette.dogFurLight, 0.48);
-    const muzzle = scene.add.ellipse(16, 20, 52, 34, palette.dogFurLight);
-    const nose = scene.add.ellipse(24, 12, 16, 10, palette.nose);
-    const mouthLine = scene.add.arc(18, 24, 12, 10, 14, 162, false, palette.nose).setLineWidth(2, palette.nose);
-    const tongue = scene.add.ellipse(16, 32, 12, 16, palette.tongue).setVisible(false);
-    const eyeLeft = scene.add.circle(-8, -4, 4.5, palette.eye);
-    const eyeRight = scene.add.circle(20, -2, 4.5, palette.eye);
-    const browLeft = scene.add.rectangle(-8, -13, 12, 3, palette.ear).setAngle(-8);
-    const browRight = scene.add.rectangle(20, -11, 12, 3, palette.ear).setAngle(8);
-    const cheek = scene.add.ellipse(2, 12, 14, 8, 0xffffff, 0.2);
-    head.add([earLeft, earRight, neckFluff, face, faceGlow, muzzle, nose, mouthLine, tongue, eyeLeft, eyeRight, browLeft, browRight, cheek]);
-
-    const collar = scene.add.rectangle(62, 10, 28, 12, palette.collar).setAngle(6);
-    const tag = scene.add.circle(72, 16, 7, palette.collarTag);
-    const petZone = scene.add.zone(32, 8, 244, 170).setOrigin(0.5);
-    petZone.setInteractive({ cursor: "pointer" });
-
-    dog.add([
-      tail,
-      tailFluff,
-      bodyBack,
-      body,
-      chest,
-      fluff,
-      hindLeg,
-      rearLeg,
-      frontLeg,
-      paw,
-      head,
-      collar,
-      tag,
-      petZone,
-    ]);
-
-    scene.tweens.add({
-      targets: [tail, tailFluff],
-      angle: { from: -26, to: 30 },
-      duration: clamp(1700 - ((energyScore ?? 6) * 100), 320, 1500),
-      ease: "Sine.InOut",
-      yoyo: true,
-      repeat: -1,
-    });
-    scene.tweens.add({
-      targets: dog,
-      y: y - 4,
-      duration: 1400,
-      ease: "Sine.InOut",
-      yoyo: true,
-      repeat: -1,
-    });
-    scene.tweens.add({
-      targets: [eyeLeft, eyeRight],
-      scaleY: 0.18,
-      hold: 90,
-      duration: 120,
-      yoyo: true,
-      repeat: -1,
-      repeatDelay: 2600,
-    });
-
-    return {
-      dog,
-      head,
-      body,
-      rearLeg,
-      tail,
-      tailFluff,
-      tongue,
-      earLeft,
-      earRight,
-      eyeLeft,
-      eyeRight,
-      browLeft,
-      browRight,
-      collar,
-      tag,
-      muzzle,
-      mouthLine,
-      frontLeg,
-      petZone,
-    };
   }
 
   function createBowl(scene, x, y, palette) {
     const bowl = scene.add.container(x, y);
-    bowl.add([
-      scene.add.ellipse(0, 12, 88, 28, palette.bowlTrim),
-      scene.add.ellipse(0, 4, 78, 18, palette.bowl),
-      scene.add.ellipse(0, 0, 56, 10, palette.bowlFood, 0.24),
-      scene.add.ellipse(-12, 2, 28, 6, 0xffffff, 0.35),
-    ]);
+    bowl.add(art(scene, 0, 0, "prop:bowl", 0.8));
     return bowl;
   }
 
   function createFoodPiece(scene, trial, x, y, palette, scale = 1) {
     const piece = scene.add.container(x, y);
-    if (trial?.t === 1) {
-      piece.add([
-        scene.add.ellipse(-3, -6, 6, 10, palette.plantLeaf).setAngle(-20),
-        scene.add.ellipse(2, -6, 6, 10, palette.plantLeaf).setAngle(18),
-        scene.add.ellipse(0, 0, 10, 16, 0xf6923d).setAngle(18),
-      ]);
-    } else {
-      piece.add([
-        scene.add.triangle(-6, 0, 0, 0, -7, -4, -7, 4, palette.bowlFood),
-        scene.add.ellipse(0, 0, 14, 7, palette.bowlFood),
-        scene.add.ellipse(1, 1, 8, 3, 0xdfe9f4),
-      ]);
-    }
+    piece.add(art(scene, 0, 0, trial?.t === 1 ? "prop:carrot" : "prop:fish", 0.5));
     piece.setScale(scale);
     return piece;
   }
 
   function createFoodTray(scene, trial, x, y, palette) {
     const tray = scene.add.container(x, y);
-    const base = drawRoundedPanel(scene, -36 + x, -18 + y, 72, 44, 16, 0xffffff, 0.98, 0xe7d8c8, 2);
+    const base = scene.add.graphics();
+    base.fillStyle(0x6b4a2b, 0.14);
+    base.fillEllipse(0, 24, 92, 14);
+    base.fillStyle(palette.wood, 1);
+    base.fillRoundedRect(-44, -18, 88, 40, 14);
+    base.fillStyle(0xe0ad7a, 1);
+    base.fillRoundedRect(-38, -13, 76, 30, 10);
+    base.lineStyle(2, palette.woodDark, 0.35);
+    base.strokeRoundedRect(-44, -18, 88, 40, 14);
     const bites = [
-      createFoodPiece(scene, trial, -18, -4, palette, 0.8),
-      createFoodPiece(scene, trial, -4, 2, palette, 0.8),
-      createFoodPiece(scene, trial, 10, -6, palette, 0.8),
-      createFoodPiece(scene, trial, 22, 1, palette, 0.8),
+      createFoodPiece(scene, trial, -26, 1, palette, 0.85),
+      createFoodPiece(scene, trial, -9, -2, palette, 0.85),
+      createFoodPiece(scene, trial, 9, 2, palette, 0.85),
+      createFoodPiece(scene, trial, 26, -1, palette, 0.85),
     ];
-    const label = scene.add.text(x, y + 32, trial?.t === 1 ? "Carrot bites" : "Fish bites", {
-      fontFamily: "Inter, Segoe UI, sans-serif",
+    const label = text(scene, x, y + 36, trial?.t === 1 ? "Carrot bites" : "Fish bites", {
       fontSize: "12px",
-      fontStyle: "700",
       color: colorHex(palette.text),
     }).setOrigin(0.5);
     tray.add([base, ...bites]);
-    tray.setSize(78, 52);
-    tray.setInteractive(new (getPhaser()).Geom.Rectangle(-39, -22, 78, 52), (area, px, py) => area.contains(px, py));
+    tray.setSize(96, 60);
+    tray.setInteractive(new (getPhaser()).Geom.Rectangle(-48, -30, 96, 64), (area, px, py) => area.contains(px, py));
     return { tray, label, bites };
   }
 
   function createRopeToy(scene, x, y, palette) {
     const rope = scene.add.container(x, y);
-    rope.add([
-      scene.add.circle(-30, 0, 16, palette.rope),
-      scene.add.circle(30, 0, 16, palette.rope),
-      scene.add.rectangle(0, 0, 54, 12, palette.rope),
-      scene.add.rectangle(-8, 0, 8, 18, palette.ropeBand),
-      scene.add.rectangle(10, 0, 8, 18, palette.ropeBand),
-    ]);
-    rope.setSize(98, 42);
+    rope.add(art(scene, 0, 0, "prop:rope", 0.85));
+    rope.setSize(112, 60);
     rope.setInteractive({ cursor: "grab" });
     return rope;
   }
 
   function createDisc(scene, x, y, palette) {
     const disc = scene.add.container(x, y);
-    disc.add([
-      scene.add.circle(0, 0, 25, palette.disc),
-      scene.add.circle(0, 0, 11, palette.discInner),
-      scene.add.ellipse(-8, -8, 12, 7, 0xffffff, 0.4).setAngle(-20),
-    ]);
-    disc.setSize(58, 58);
+    disc.add(art(scene, 0, 0, "prop:disc", 0.85));
+    disc.setSize(70, 70);
     disc.setInteractive({ cursor: "pointer" });
     return disc;
   }
 
-  function createStatusHud(scene, width, height, palette, detail = {}) {
-    const coinPill = drawRoundedPanel(scene, 16, 18, 112, 44, 20, 0xfffbf6, 1, palette.bubbleBorder, 3);
-    scene.add.circle(38, 40, 14, 0xf4be49);
-    scene.add.text(38, 40, "$", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "17px", fontStyle: "800", color: "#fff8df" }).setOrigin(0.5);
-    const coinValue = scene.add.text(62, 40, "128", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "14px", fontStyle: "800", color: colorHex(palette.text) }).setOrigin(0, 0.5);
+  function createSpeechBubble(scene, x, y, palette) {
+    const bubble = scene.add.container(x, y);
+    const bg = scene.add.graphics();
+    const label = text(scene, 0, 0, "", { fontSize: "13px", fontStyle: "800", color: colorHex(palette.text) }).setOrigin(0.5);
+    bubble.add([bg, label]);
+    // Same calls the game rules used on the old text bubble.
+    bubble.setText = (message) => {
+      label.setText(message);
+      const w = label.width + 24;
+      const h = label.height + 14;
+      bg.clear();
+      bg.fillStyle(0x6b4a2b, 0.08);
+      bg.fillRoundedRect(-w / 2 + 2, -h / 2 + 3, w, h, h / 2);
+      bg.fillStyle(palette.bubble, 1);
+      bg.lineStyle(2, palette.bubbleBorder, 1);
+      bg.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+      bg.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+      bg.fillTriangle(-w / 2 + 16, h / 2 - 2, -w / 2 + 30, h / 2 - 2, -w / 2 + 10, h / 2 + 10);
+      return bubble;
+    };
+    return bubble;
+  }
 
-    drawRoundedPanel(scene, width * 0.28, 18, width * 0.44, 44, 20, 0xfffbf6, 1, palette.bubbleBorder, 3);
-    scene.add.text(width * 0.5, 33, detail.puppyName ? `${detail.puppyName} · Day ${detail.studyDay || 1}` : `Golden Retriever · Day ${detail.studyDay || 1}`, {
-      fontFamily: "Inter, Segoe UI, sans-serif",
-      fontSize: `${Math.max(13, Math.round(width * 0.026))}px`,
+  function createStatusHud(scene, width, height, palette, detail = {}) {
+    const top = 12;
+    const pillH = 40;
+    drawRoundedPanel(scene, 12, top, 88, pillH, pillH / 2, palette.bubble, 1, palette.bubbleBorder, 2);
+    scene.add.circle(33, top + pillH / 2, 12, 0xf4be49).setStrokeStyle(2, 0xe5a52c);
+    text(scene, 33, top + pillH / 2, "$", { fontSize: "14px", fontStyle: "900", color: "#fff8df" }).setOrigin(0.5);
+    const coinValue = text(scene, 52, top + pillH / 2, "128", { fontSize: "14px", fontStyle: "800", color: colorHex(palette.text) }).setOrigin(0, 0.5);
+
+    const nameX = 108;
+    const nameW = width * 0.7 - nameX;
+    drawRoundedPanel(scene, nameX, top, nameW, pillH, pillH / 2, palette.bubble, 1, palette.bubbleBorder, 2);
+    const title = text(scene, nameX + nameW / 2, top + pillH / 2, detail.puppyName ? `${detail.puppyName} · Day ${detail.studyDay || 1}` : `Golden Retriever · Day ${detail.studyDay || 1}`, {
+      fontSize: "14px",
       fontStyle: "800",
       color: colorHex(palette.text),
-    }).setOrigin(0.5, 0);
+    }).setOrigin(0.5);
+    if (title.width > nameW - 20) title.setScale((nameW - 20) / title.width);
 
-    scene.add.text(width * 0.78, 38, "❤", { fontFamily: "Segoe UI Symbol, Inter, sans-serif", fontSize: "26px", color: "#ef6f79" }).setOrigin(0.5);
-    drawRoundedPanel(scene, width * 0.81, 25, width * 0.14, 26, 13, 0x8a6d64, 0.82, 0x6f554c, 2);
-    const progressFill = drawRoundedPanel(scene, width * 0.815, 29, width * 0.08, 18, 9, 0x91d56b, 1);
-    const progressLabel = scene.add.text(width * 0.88, 38, "LV 2", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "12px", fontStyle: "800", color: "#fff7ea" }).setOrigin(0.5);
+    const barX = width * 0.7 + 30;
+    const barW = width - barX - 12;
+    art(scene, width * 0.7 + 15, top + pillH / 2, "prop:heart", 0.75);
+    drawRoundedPanel(scene, barX, top + 8, barW, pillH - 16, (pillH - 16) / 2, 0x8a6d64, 0.85);
+    const progressFill = drawRoundedPanel(scene, 0, 0, barW - 6, pillH - 22, (pillH - 22) / 2, palette.progressFill, 1);
+    progressFill.setPosition(barX + 3, top + 11);
+    const progressLabel = text(scene, barX + barW / 2, top + pillH / 2, "LV 2", { fontSize: "11px", fontStyle: "900", color: "#fff7ea" }).setOrigin(0.5);
 
-    const bubble = drawRoundedPanel(scene, 20, height - 162, width - 40, 60, 22, palette.bubble, 0.98, palette.bubbleBorder, 2);
-    const hint = scene.add.text(width / 2, height - 132, "Pet the dog, then tap the snack tray to feed bite by bite.", {
-      fontFamily: "Inter, Segoe UI, sans-serif",
-      fontSize: `${Math.max(12, Math.round(width * 0.023))}px`,
-      fontStyle: "700",
+    const hintY = height - 142;
+    const bubble = drawRoundedPanel(scene, 14, hintY, width - 28, 48, 18, palette.bubble, 0.97, palette.bubbleBorder, 2);
+    const hint = text(scene, width / 2, hintY + 24, "Pet the dog, then tap the snack tray to feed bite by bite.", {
+      fontSize: `${Math.round(clamp(width * 0.034, 12, 15))}px`,
       color: colorHex(palette.text),
       align: "center",
-      wordWrap: { width: width - 92 },
+      wordWrap: { width: width - 60 },
     }).setOrigin(0.5);
 
     return {
@@ -447,22 +651,23 @@
       },
     };
   }
-  function createActionDock(scene, width, height, palette, activityIsTug, fedDone) {
-    const dock = drawRoundedPanel(scene, width * 0.17, height - 94, width * 0.66, 76, 24, 0xfffbf6, 1, palette.bubbleBorder, 3);
-    const divider = scene.add.rectangle(width * 0.5, height - 57, 2, 48, palette.bubbleBorder).setAlpha(0.7);
-    const feedIconBg = drawRoundedPanel(scene, width * 0.22, height - 80, width * 0.24, 46, 18, fedDone ? 0xe8ece7 : 0xf8d7b8, 1);
-    const feedIcon = scene.add.text(width * 0.28, height - 57, "🥕", { fontFamily: "Segoe UI Emoji, Inter, sans-serif", fontSize: "24px" }).setOrigin(0.5);
-    const feedLabel = scene.add.text(width * 0.37, height - 57, "FEED", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "15px", fontStyle: fedDone ? "700" : "900", color: colorHex(palette.text) }).setOrigin(0.5);
 
-    const playIconBg = drawRoundedPanel(scene, width * 0.54, height - 80, width * 0.24, 46, 18, fedDone ? 0xf8d7b8 : 0xe8ece7, 1);
-    const playIcon = scene.add.text(width * 0.6, height - 57, activityIsTug ? "🪢" : "🥏", { fontFamily: "Segoe UI Emoji, Inter, sans-serif", fontSize: "24px" }).setOrigin(0.5);
-    const playLabel = scene.add.text(width * 0.69, height - 57, "PLAY", { fontFamily: "Inter, Segoe UI, sans-serif", fontSize: "15px", fontStyle: fedDone ? "900" : "700", color: colorHex(palette.text) }).setOrigin(0.5);
+  function createActionDock(scene, width, height, palette, activityIsTug, fedDone, trial) {
+    const dockY = height - 88;
+    const dock = drawRoundedPanel(scene, width * 0.08, dockY, width * 0.84, 58, 22, palette.bubble, 1, palette.bubbleBorder, 2);
+    const divider = scene.add.rectangle(width * 0.5, dockY + 29, 2, 36, palette.bubbleBorder).setAlpha(0.8);
+    const chipW = width * 0.36;
+    const feedIconBg = drawRoundedPanel(scene, width * 0.11, dockY + 7, chipW, 44, 16, fedDone ? palette.idleChip : palette.activeChip, 1);
+    const feedIcon = art(scene, width * 0.11 + 30, dockY + 29, trial?.t === 1 ? "prop:carrot" : "prop:fish", 0.62);
+    const feedLabel = text(scene, width * 0.11 + chipW * 0.62, dockY + 29, "FEED", { fontSize: "15px", fontStyle: fedDone ? "700" : "900", color: colorHex(palette.text) }).setOrigin(0.5);
 
-    const stepLabel = scene.add.text(width * 0.5, height - 22, "Feed first, then play to unlock Continue.", {
-      fontFamily: "Inter, Segoe UI, sans-serif",
+    const playIconBg = drawRoundedPanel(scene, width * 0.53, dockY + 7, chipW, 44, 16, fedDone ? palette.activeChip : palette.idleChip, 1);
+    const playIcon = art(scene, width * 0.53 + 30, dockY + 29, activityIsTug ? "prop:rope" : "prop:disc", activityIsTug ? 0.36 : 0.48);
+    const playLabel = text(scene, width * 0.53 + chipW * 0.62, dockY + 29, "PLAY", { fontSize: "15px", fontStyle: fedDone ? "900" : "700", color: colorHex(palette.text) }).setOrigin(0.5);
+
+    const stepLabel = text(scene, width * 0.5, height - 15, "Feed first, then play to unlock Continue.", {
       fontSize: "12px",
-      fontStyle: "700",
-      color: colorHex(palette.text),
+      color: colorHex(palette.textSoft),
     }).setOrigin(0.5);
 
     return {
@@ -480,104 +685,30 @@
       },
     };
   }
-  function animatePetReaction(scene, dogParts, palette, mode = "pet") {
-    const config = {
-      pet: { headFrom: -5, headTo: 10, tailFrom: -32, tailTo: 38, bodyLift: 10, hearts: 4, tongue: true },
-      eat: { headFrom: 4, headTo: -8, tailFrom: -28, tailTo: 26, bodyLift: 6, hearts: 2, tongue: true },
-      tug: { headFrom: -10, headTo: 12, tailFrom: -34, tailTo: 40, bodyLift: 12, hearts: 3, tongue: false },
-      fetch: { headFrom: -8, headTo: 16, tailFrom: -34, tailTo: 42, bodyLift: 16, hearts: 5, tongue: true },
-      happy: { headFrom: -6, headTo: 12, tailFrom: -34, tailTo: 40, bodyLift: 12, hearts: 6, tongue: true },
-    }[mode] || { headFrom: -5, headTo: 10, tailFrom: -32, tailTo: 38, bodyLift: 10, hearts: 4, tongue: true };
 
-    dogParts.tongue.setVisible(config.tongue);
-    scene.tweens.add({
-      targets: dogParts.head,
-      angle: { from: config.headFrom, to: config.headTo },
-      y: dogParts.head.y - (mode === "eat" ? 2 : 5),
-      duration: mode === "eat" ? 110 : 150,
-      yoyo: true,
-      repeat: mode === "eat" ? 2 : 1,
-      ease: "Sine.InOut",
-      onComplete: () => {
-        dogParts.tongue.setVisible(false);
-        dogParts.head.y = -20;
-      },
-    });
-    scene.tweens.add({
-      targets: [dogParts.tail, dogParts.tailFluff],
-      angle: { from: config.tailFrom, to: config.tailTo },
-      duration: 110,
-      yoyo: true,
-      repeat: mode === "happy" ? 5 : 3,
-      ease: "Sine.InOut",
-    });
-    scene.tweens.add({
-      targets: dogParts.dog,
-      y: dogParts.dog.y - config.bodyLift,
-      duration: 170,
-      yoyo: true,
-      ease: "Quad.Out",
-    });
-    scene.tweens.add({
-      targets: [dogParts.earLeft, dogParts.earRight],
-      angle: {
-        from: mode === "eat" ? -20 : -28,
-        to: mode === "eat" ? -36 : -18,
-      },
-      duration: 130,
-      yoyo: true,
-      repeat: 1,
-      ease: "Sine.InOut",
-    });
-    scene.tweens.add({
-      targets: dogParts.frontLeg,
-      angle: mode === "tug" ? -18 : -12,
-      duration: 140,
-      yoyo: true,
-      repeat: mode === "happy" ? 2 : 1,
-    });
-    scene.tweens.add({
-      targets: dogParts.rearLeg,
-      angle: mode === "fetch" ? 12 : 6,
-      duration: 140,
-      yoyo: true,
-      repeat: 1,
-    });
-    scene.tweens.add({
-      targets: dogParts.tag,
-      angle: { from: -8, to: 18 },
-      duration: 120,
-      yoyo: true,
-      repeat: 2,
-      ease: "Sine.InOut",
-    });
-    scene.tweens.add({
-      targets: [dogParts.eyeLeft, dogParts.eyeRight],
-      scaleY: mode === "eat" ? 0.1 : 0.2,
-      duration: 90,
-      yoyo: true,
-      repeat: 1,
-    });
-    scene.tweens.add({
-      targets: [dogParts.browLeft, dogParts.browRight],
-      y: "-=2",
-      duration: 120,
-      yoyo: true,
-      repeat: 1,
-    });
-    burstHearts(scene, dogParts.dog.x + 64, dogParts.dog.y - 88, palette, config.hearts);
+  // Reactions: the dog's action plus the same number of hearts as before.
+  function animatePetReaction(scene, dogParts, palette, mode = "pet") {
+    const hearts = { pet: 4, eat: 2, tug: 3, fetch: 5, happy: 6 }[mode] ?? 4;
+    dogParts.play(mode);
+    const top = dogParts.anchor("headTop");
+    burstHearts(scene, top.x, top.y - 4, palette, hearts);
   }
 
   function animateBite(scene, fromX, fromY, toX, toY, trial, palette, onComplete) {
     const bite = createFoodPiece(scene, trial, fromX, fromY, palette, 0.9);
     bite.setScale(0.9);
+    const lift = Math.min(fromY, toY) - 46;
     scene.tweens.add({
       targets: bite,
       x: toX,
-      y: toY,
       scale: 0.32,
-      duration: 420,
-      ease: "Cubic.Out",
+      angle: -160,
+      duration: 460,
+      ease: "Sine.InOut",
+      onUpdate: (tween) => {
+        const t = tween.progress;
+        bite.y = ((1 - t) * (1 - t) * fromY) + (2 * (1 - t) * t * lift) + (t * t * toY);
+      },
       onComplete: () => {
         sparkleBurst(scene, toX, toY, palette, 3);
         bite.destroy();
@@ -586,11 +717,24 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // 4. Game rules. Logic unchanged from the original: same flags, counts, busy
+  //    guards, hint texts and completion callbacks. Only positions and the
+  //    drawing calls point at the new look.
+  // ---------------------------------------------------------------------------
   function createScene(detail, width, height, palette) {
     const Phaser = getPhaser();
+    const layout = layoutFor(width, height);
 
     return class PuppyPetGameScene extends Phaser.Scene {
+      preload() {
+        preloadArt(this);
+      }
+
       create() {
+        this.cameras.main.setZoom(DPR);
+        this.cameras.main.centerOn(width / 2, height / 2);
+
         const trial = detail.trial || { t: 0, a: 0, e: 6 };
         const activityIsTug = trial.a === 1;
         const flags = {
@@ -605,51 +749,63 @@
           busy: false,
         };
 
-        drawRoom(this, width, height, palette);
+        drawRoom(this, width, height, palette, layout);
         const hud = createStatusHud(this, width, height, palette, detail);
-        const bowl = createBowl(this, width * 0.18, height * 0.72, palette);
-        const { tray, label: trayLabel, bites: trayBites } = createFoodTray(this, trial, width * 0.83, height * 0.58, palette);
-        const dog = createGoldenRetriever(this, width * 0.52, height * 0.63, palette, trial.e);
+        const bowl = createBowl(this, layout.bowl.x, layout.bowl.y, palette);
+        const { tray, label: trayLabel, bites: trayBites } = createFoodTray(this, trial, layout.tray.x, layout.tray.y, palette);
+        const dog = createPuppy(this, layout.dog.x, layout.dog.y, palette, trial.e, layout.dogScale);
         dog.dog.setScale(1.08);
-        const rope = createRopeToy(this, width * 0.23, height * 0.84, palette);
-        const disc = createDisc(this, width * 0.73, height * 0.84, palette);
-        const dock = createActionDock(this, width, height, palette, activityIsTug, flags.fed);
+        const ropeLine = this.add.graphics();
+        const rope = createRopeToy(this, layout.rope.x, layout.rope.y, palette);
+        const disc = createDisc(this, layout.disc.x, layout.disc.y, palette);
+        const dock = createActionDock(this, width, height, palette, activityIsTug, flags.fed, trial);
         dock.setMode(flags.fed ? (flags.played ? "done" : "play") : "feed");
-        const speech = this.add.text(width * 0.63, height * 0.39, "", {
-          fontFamily: "Inter, Segoe UI, sans-serif",
-          fontSize: "12px",
-          fontStyle: "700",
-          color: colorHex(palette.text),
-          backgroundColor: colorHex(palette.bubble),
-          padding: { left: 10, right: 10, top: 6, bottom: 6 },
-        }).setOrigin(0.5).setVisible(false);
+        const speech = createSpeechBubble(this, layout.speech.x, layout.speech.y, palette).setVisible(false);
 
         rope.setVisible(activityIsTug);
         disc.setVisible(!activityIsTug);
         rope.disableInteractive();
         disc.disableInteractive();
 
-        const feedDots = Array.from({ length: FOOD_REQUIRED }, (_, index) => this.add.circle(width * 0.78 + (index * 14), height * 0.49, 5, 0xffffff, index < progress.fedPieces ? 1 : 0.28));
+        const dotColor = 0xe9763f;
+        const feedDots = Array.from({ length: FOOD_REQUIRED }, (_, index) => this.add.circle(tray.x - 21 + (index * 14), tray.y - 36, 5, dotColor, index < progress.fedPieces ? 1 : 0.25).setStrokeStyle(1.5, dotColor));
         const playTarget = activityIsTug ? TUG_REQUIRED : FETCH_REQUIRED;
-        const playDots = Array.from({ length: playTarget }, (_, index) => this.add.circle(width * 0.62 + (index * 14), height * 0.76, 5, 0xffffff, flags.played ? 1 : 0.28));
+        const playAnchor = activityIsTug ? rope : disc;
+        const playDots = Array.from({ length: playTarget }, (_, index) => this.add.circle(playAnchor.x - ((playTarget - 1) * 7) + (index * 14), playAnchor.y - 32, 5, dotColor, flags.played ? 1 : 0.25).setStrokeStyle(1.5, dotColor));
 
-        const foodCounter = this.add.text(width * 0.79, height * 0.5, `Bites ${progress.fedPieces}/${FOOD_REQUIRED}`, {
-          fontFamily: "Inter, Segoe UI, sans-serif",
+        const foodCounter = text(this, tray.x, tray.y - 54, `Bites ${progress.fedPieces}/${FOOD_REQUIRED}`, {
           fontSize: "12px",
-          fontStyle: "700",
           color: colorHex(palette.text),
         }).setOrigin(0.5);
-        const playCounter = this.add.text(width * 0.73, height * 0.79, `${activityIsTug ? "Tugs" : "Throws"} ${flags.played ? playTarget : 0}/${playTarget}`, {
-          fontFamily: "Inter, Segoe UI, sans-serif",
+        const playCounter = text(this, playAnchor.x, playAnchor.y - 50, `${activityIsTug ? "Tugs" : "Throws"} ${flags.played ? playTarget : 0}/${playTarget}`, {
           fontSize: "12px",
-          fontStyle: "700",
           color: colorHex(palette.text),
         }).setOrigin(0.5);
 
         const foodStart = { x: tray.x, y: tray.y - 8 };
         const ropeStart = { x: rope.x, y: rope.y };
         const discStart = { x: disc.x, y: disc.y };
-        const biteTarget = { x: dog.dog.x + 70, y: dog.dog.y - 64 };
+        const biteTarget = dog.anchor("mouth");
+
+        // Tug: a short rope runs from the toy to the dog's mouth while playing.
+        this.events.on("update", () => {
+          ropeLine.clear();
+          if (!activityIsTug || !flags.fed || flags.played) return;
+          const mouth = dog.anchor("mouth");
+          const endX = rope.x + 40;
+          const endY = rope.y;
+          ropeLine.lineStyle(7, 0x9b6a45, 1);
+          ropeLine.beginPath();
+          ropeLine.moveTo(endX, endY);
+          const sag = 14 - clamp((ropeStart.x - rope.x) / 6, 0, 12);
+          const midX = (endX + mouth.x) / 2 - sag;
+          const midY = (endY + mouth.y) / 2 + sag;
+          for (let step = 1; step <= 12; step += 1) {
+            const t = step / 12;
+            ropeLine.lineTo(((1 - t) * (1 - t) * endX) + (2 * (1 - t) * t * midX) + (t * t * mouth.x), ((1 - t) * (1 - t) * endY) + (2 * (1 - t) * t * midY) + (t * t * mouth.y));
+          }
+          ropeLine.strokePath();
+        });
 
         const refreshProgress = () => {
           const playValue = activityIsTug ? progress.tugCount / TUG_REQUIRED : progress.fetchCount / FETCH_REQUIRED;
@@ -657,8 +813,8 @@
           hud.updateProgress(flags.played ? 1 : overall);
           foodCounter.setText(`Bites ${progress.fedPieces}/${FOOD_REQUIRED}`);
           playCounter.setText(`${activityIsTug ? "Tugs" : "Throws"} ${activityIsTug ? progress.tugCount : progress.fetchCount}/${playTarget}`);
-          feedDots.forEach((dot, index) => dot.setAlpha(index < progress.fedPieces ? 1 : 0.28));
-          playDots.forEach((dot, index) => dot.setAlpha(index < (activityIsTug ? progress.tugCount : progress.fetchCount) ? 1 : 0.28));
+          feedDots.forEach((dot, index) => dot.setAlpha(index < progress.fedPieces ? 1 : 0.25));
+          playDots.forEach((dot, index) => dot.setAlpha(index < (activityIsTug ? progress.tugCount : progress.fetchCount) ? 1 : 0.25));
           trayBites.forEach((bite, index) => bite.setVisible(index >= progress.fedPieces));
         };
 
@@ -667,6 +823,8 @@
           speech.setVisible(true);
           speech.setAlpha(1);
           this.tweens.killTweensOf(speech);
+          speech.setScale(0.85);
+          this.tweens.add({ targets: speech, scale: 1, duration: 140, ease: "Back.Out" });
           this.tweens.add({
             targets: speech,
             alpha: 0,
@@ -701,8 +859,8 @@
           showSpeech("Crunch! More play?");
           unlockActivity();
           this.tweens.add({ targets: tray, y: "-=5", duration: 1500, yoyo: true, repeat: -1, ease: "Sine.InOut" });
-        this.tweens.add({ targets: activityIsTug ? rope : disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
-        refreshProgress();
+          this.tweens.add({ targets: activityIsTug ? rope : disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+          refreshProgress();
         };
 
         const completePlay = () => {
@@ -710,7 +868,8 @@
           flags.played = true;
           detail.onActivityComplete?.();
           animatePetReaction(this, dog, palette, "happy");
-          burstHearts(this, dog.dog.x + 56, dog.dog.y - 98, palette, 6);
+          const top = dog.anchor("headTop");
+          burstHearts(this, top.x, top.y - 14, palette, 6);
           dock.setMode("done");
           hud.setHint("The dog looks happy. Use Continue below when ready.");
           showSpeech("Best game ever!");
@@ -749,34 +908,46 @@
           showSpeech("Go get it!");
           disc.disableInteractive();
           animatePetReaction(this, dog, palette, "fetch");
+          this.tweens.killTweensOf(disc);
+          const land = layout.fetchLand;
+          const arcTop = layout.playH * 0.5;
           this.tweens.add({
             targets: disc,
-            x: width * 0.57,
-            y: height * 0.73,
-            angle: 540,
-            duration: 420,
-            ease: "Cubic.Out",
+            x: land.x,
+            angle: 720,
+            duration: 620,
+            ease: "Sine.Out",
+            onUpdate: (tween) => {
+              const t = tween.progress;
+              disc.y = ((1 - t) * (1 - t) * discStart.y) + (2 * (1 - t) * t * arcTop) + (t * t * land.y);
+            },
             onComplete: () => {
               sparkleBurst(this, disc.x, disc.y, palette, 4);
+              dog.setRunning(true);
               this.tweens.add({
                 targets: dog.dog,
-                x: width * 0.6,
-                duration: 340,
+                x: land.x + width * 0.12,
+                duration: 420,
                 ease: "Quad.Out",
                 onComplete: () => {
-                  burstHearts(this, dog.dog.x + 24, dog.dog.y - 76, palette, 3);
+                  const top = dog.anchor("headTop");
+                  burstHearts(this, top.x, top.y, palette, 3);
+                  disc.setScale(0.55);
                   this.tweens.add({
-                    targets: [dog.dog, disc],
-                    x: { from: dog.dog.x, to: width * 0.52 },
-                    duration: 420,
+                    targets: dog.dog,
+                    x: { from: dog.dog.x, to: layout.dog.x },
+                    duration: 520,
                     ease: "Quad.InOut",
                     onUpdate: () => {
-                      disc.y = dog.dog.y - 28;
+                      const mouth = dog.anchor("mouth");
+                      disc.setPosition(mouth.x, mouth.y + 10);
                     },
                     onComplete: () => {
-                      dog.dog.x = width * 0.52;
+                      dog.setRunning(false);
+                      dog.dog.x = layout.dog.x;
                       disc.setPosition(discStart.x, discStart.y);
                       disc.setAngle(0);
+                      disc.setScale(1);
                       progress.fetchCount += 1;
                       animatePetReaction(this, dog, palette, "fetch");
                       refreshProgress();
@@ -786,6 +957,7 @@
                       } else {
                         hud.setHint("Nice catch. Tap the disc one more time.");
                         disc.setInteractive({ cursor: "pointer" });
+                        this.tweens.add({ targets: disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
                       }
                     },
                   });
@@ -878,6 +1050,45 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // 5. Loading Phaser (self-hosted, fetched only when needed) and mounting
+  // ---------------------------------------------------------------------------
+  let phaserPromise = null;
+  let pendingDetail = null;
+
+  function loadPhaser() {
+    if (getPhaser()) return Promise.resolve(getPhaser());
+    if (!phaserPromise) {
+      phaserPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = PHASER_SRC;
+        script.async = true;
+        script.onload = () => (getPhaser() ? resolve(getPhaser()) : reject(new Error("Phaser did not start.")));
+        script.onerror = () => reject(new Error("Phaser could not be downloaded."));
+        document.head.appendChild(script);
+      }).catch((error) => {
+        phaserPromise = null;
+        throw error;
+      });
+    }
+    return phaserPromise;
+  }
+
+  // Download (not run) Phaser in the background so the playroom opens fast.
+  function prefetchPhaser() {
+    if (getPhaser() || navigator.connection?.saveData) return;
+    const go = () => {
+      if (document.querySelector(`link[href="${PHASER_SRC}"]`)) return;
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.as = "script";
+      link.href = PHASER_SRC;
+      document.head.appendChild(link);
+    };
+    if ("requestIdleCallback" in window) window.requestIdleCallback(go, { timeout: 5000 });
+    else setTimeout(go, 2500);
+  }
+
   function mountScene(detail) {
     const Phaser = getPhaser();
     const mount = detail?.mount;
@@ -885,21 +1096,32 @@
 
     destroyActiveGame();
 
-    const width = Math.max(340, Math.round(mount.clientWidth || 560));
-    const height = Math.max(760, Math.round(width * 1.66));
+    const width = Math.max(320, Math.round(mount.clientWidth || 560));
+    const height = clamp(Math.round(width * 1.55), 560, 820);
+    DPR = clamp(window.devicePixelRatio || 1, 1, 2);
+    TEX = Math.min(3, DPR * 1.15);
     const palette = makePalette(detail.trial);
+    // Phones: let the page scroll when a finger moves up/down on the scene
+    // (touch-action: pan-y in styles.css); sideways drags go to the game.
+    // Touch-only devices skip mouse input so one tap is not counted twice.
+    const touchOnly = Boolean(window.matchMedia?.("(pointer: coarse)").matches && !window.matchMedia?.("(any-pointer: fine)").matches);
 
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: mount,
-      width,
-      height,
+      width: Math.round(width * DPR),
+      height: Math.round(height * DPR),
       transparent: true,
       backgroundColor: "rgba(0,0,0,0)",
+      banner: false,
+      audio: { noAudio: true },
       scene: createScene(detail, width, height, palette),
       scale: {
         mode: Phaser.Scale.NONE,
-        autoCenter: Phaser.Scale.CENTER_HORIZONTALLY,
+      },
+      input: {
+        mouse: !touchOnly,
+        touch: { capture: false },
       },
       render: {
         antialias: true,
@@ -908,33 +1130,63 @@
 
     mount.dataset.phaserPending = "false";
     mount.classList.add("is-phaser-ready");
-    mount.closest(".activity-screen")?.classList.add("has-phaser-scene");
+    const screen = mount.closest(".activity-screen");
+    screen?.classList.add("has-phaser-scene");
+    screen?.classList.remove("is-phaser-loading");
     ACTIVE.game = game;
     ACTIVE.mount = mount;
+    // The canvas is stretched to the mount's width by CSS; keep taps lined up.
+    if ("ResizeObserver" in window) {
+      ACTIVE.resizeObserver = new ResizeObserver(() => game.scale?.refresh());
+      ACTIVE.resizeObserver.observe(mount);
+    }
     window.__puppyPendingPhaserDetail = null;
     return true;
   }
 
+  function start(detail) {
+    const nextDetail = detail || window.__puppyPendingPhaserDetail;
+    const mount = nextDetail?.mount || document.querySelector("#phaser-scene-mount");
+    if (!nextDetail || !mount) return false;
+    if (!getPhaser()) {
+      pendingDetail = { ...nextDetail, mount };
+      mount.closest(".activity-screen")?.classList.add("is-phaser-loading");
+      loadPhaser()
+        .then(() => {
+          const ready = pendingDetail;
+          pendingDetail = null;
+          if (ready?.mount?.isConnected) start(ready);
+        })
+        .catch((error) => {
+          // Fall back to the plain HTML activity cards.
+          console.warn("Playroom could not load; showing the simple version.", error);
+          pendingDetail = null;
+          document.querySelectorAll(".is-phaser-loading").forEach((node) => node.classList.remove("is-phaser-loading"));
+        });
+      return true;
+    }
+    try {
+      mountScene({ ...nextDetail, mount });
+      return true;
+    } catch (error) {
+      console.error("Phaser bridge could not mount", error);
+      mount.closest(".activity-screen")?.classList.remove("is-phaser-loading");
+      return false;
+    }
+  }
+
   window.PuppyPhaserBridge = {
     ...(window.PuppyPhaserBridge || {}),
-    start(detail) {
-      const nextDetail = detail || window.__puppyPendingPhaserDetail;
-      const mount = nextDetail?.mount || document.querySelector("#phaser-scene-mount");
-      if (!nextDetail || !mount || !getPhaser()) return false;
-      try {
-        mountScene({ ...nextDetail, mount });
-        return true;
-      } catch (error) {
-        console.error("Phaser bridge could not mount", error);
-        return false;
-      }
-    },
+    start,
     unmount: destroyActiveGame,
   };
 
   window.addEventListener("puppy:phaser-mount", (event) => {
     window.PuppyPhaserBridge.start(event?.detail);
   });
+
+  if (document.readyState === "complete") prefetchPhaser();
+  else window.addEventListener("load", prefetchPhaser, { once: true });
 
   window.PuppyPhaserBridge.start(window.__puppyPendingPhaserDetail);
 })();

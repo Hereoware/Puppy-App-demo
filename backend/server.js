@@ -41,6 +41,9 @@ for (const filename of ["app.js", "phaser-bridge.js", "admin.js", "trial-order-p
   app.get(`/${filename}`, (_request, response) => response.sendFile(path.join(projectRoot, filename)));
 }
 app.use("/icons", express.static(path.join(projectRoot, "icons"), { dotfiles: "deny", index: false }));
+// Phaser (self-hosted; the file name carries the version, so it can be cached for a long time) and playroom art.
+app.use("/vendor", express.static(path.join(projectRoot, "vendor"), { dotfiles: "deny", index: false, immutable: true, maxAge: "365d" }));
+app.use("/assets", express.static(path.join(projectRoot, "assets"), { dotfiles: "deny", index: false }));
 
 app.use("/api", (_request, response, next) => {
   if (_request.path === "/health") return next();

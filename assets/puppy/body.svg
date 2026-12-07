@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="260" viewBox="0 0 240 260">
+  <defs>
+    <radialGradient id="fur" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#f4cf92"/><stop offset=".65" stop-color="#e5aa5f"/><stop offset="1" stop-color="#cf8f45"/></radialGradient>
+    <radialGradient id="haunch" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#eab56c"/><stop offset="1" stop-color="#cc8a42"/></radialGradient>
+  </defs>
+  <path d="M120 134 C162 134 184 168 188 204 C192 234 178 250 120 250 C62 250 48 234 52 204 C56 168 78 134 120 134 Z" fill="url(#fur)"/>
+  <ellipse cx="66" cy="224" rx="27" ry="25" fill="url(#haunch)"/>
+  <ellipse cx="174" cy="224" rx="27" ry="25" fill="url(#haunch)"/>
+  <ellipse cx="56" cy="245" rx="21" ry="9" fill="#f2d09a"/>
+  <ellipse cx="184" cy="245" rx="21" ry="9" fill="#f2d09a"/>
+  <path d="M120 150 C141 150 152 172 148 194 C144 212 133 224 120 226 C107 224 96 212 92 194 C88 172 99 150 120 150 Z" fill="#fae6c2"/>
+  <path d="M106 206 C112 212 128 212 134 206" fill="none" stroke="#efd3a3" stroke-width="3" stroke-linecap="round"/>
+  <path d="M74 156 Q120 180 166 156 L166 167 Q120 192 74 167 Z" fill="#5b7cff"/>
+  <path d="M80 160 Q120 181 160 160" fill="none" stroke="#8ea6ff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="120" cy="188" r="8.5" fill="#ffd363" stroke="#e0ad37" stroke-width="2"/>
+  <path d="M117 186 L120 190 L123 186" fill="none" stroke="#e0ad37" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

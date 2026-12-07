@@ -4,7 +4,7 @@
 //  2. shows reminder notifications sent by the server, even when the app is closed;
 //  3. opens the app when a reminder is tapped.
 // Bump CACHE_NAME whenever an image or vendor file changes (they are cache first).
-const CACHE_NAME = "puppy-day-v14";
+const CACHE_NAME = "puppy-day-v15";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -17,7 +17,26 @@ const APP_FILES = [
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  // Playroom: Phaser and the art (cache first, so bump CACHE_NAME when art changes).
+  "./vendor/phaser-3.90.0.min.js",
+  "./assets/puppy/tail.svg",
+  "./assets/puppy/body.svg",
+  "./assets/puppy/leg-left.svg",
+  "./assets/puppy/leg-right.svg",
+  "./assets/puppy/head.svg",
+  "./assets/puppy/tongue.svg",
+  "./assets/puppy/ear-left.svg",
+  "./assets/puppy/ear-right.svg",
+  "./assets/puppy/eyes.svg",
+  "./assets/puppy/eyes-happy.svg",
+  "./assets/playroom/carrot.svg",
+  "./assets/playroom/fish.svg",
+  "./assets/playroom/bowl.svg",
+  "./assets/playroom/rope.svg",
+  "./assets/playroom/disc.svg",
+  "./assets/playroom/heart.svg",
+  "./assets/playroom/sparkle.svg"
 ];
 
 self.addEventListener("install", (event) => {

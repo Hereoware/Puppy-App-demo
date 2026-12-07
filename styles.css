@@ -17,8 +17,10 @@
 .prop-food-bag{left:7%;bottom:14%}.prop-bowl{left:24%;bottom:11%}.prop-rope{right:9%;bottom:16%}.prop-disc{right:28%;bottom:12%}.prop-bed{right:43%;bottom:4%;opacity:.65}
 .environment-labels{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 20px}.environment-labels p{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:#fff;font-weight:650}
 .phaser-scene-mount{margin:10px 0 18px}.phaser-scene-mount[data-phaser-pending="false"]>.daily-scene{display:none}
-.phaser-scene-mount.is-phaser-ready{min-height:760px;border-radius:30px;overflow:hidden;background:linear-gradient(180deg,#ffe9d7 0%,#fff8f1 100%);box-shadow:0 22px 48px rgb(89 61 36 / 18%);border:1px solid #f0d9c5}
-.phaser-scene-mount canvas{display:block;width:100%!important;height:auto!important}
+.phaser-scene-mount.is-phaser-ready{border-radius:30px;overflow:hidden;background:linear-gradient(180deg,#ffe9d7 0%,#fff8f1 100%);box-shadow:0 22px 48px rgb(89 61 36 / 18%);border:1px solid #f0d9c5}
+.phaser-scene-mount canvas{display:block;width:100%!important;height:auto!important;touch-action:pan-y!important;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.activity-screen.is-phaser-loading .interaction-fallback{display:none}
+.activity-screen.is-phaser-loading .phaser-scene-mount>.daily-scene{opacity:.55;transition:opacity .2s}
 .activity-screen.has-phaser-scene .interaction-fallback{display:none}
 .activity-screen.has-phaser-scene .activity-heading{margin-bottom:12px;text-align:center;max-width:520px;margin-left:auto;margin-right:auto}
 .activity-screen.has-phaser-scene .phaser-continue{margin-top:8px}
