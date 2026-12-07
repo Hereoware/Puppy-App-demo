@@ -10,22 +10,211 @@ const STORE_KEY = "puppy-study-prototype-v2";
 const DEFAULT_STUDY_DAY_MINUTES = 1440;
 const translations = {
   en: {
-    intro: "Meet your puppy. Each study day, one of two foods and one of two activities will be shown.",
-    title: "Puppy Day", tagline: "A little moment together, every day.", intro: "Meet your puppy and spend a few moments together each day. You’ll see what your puppy ate and how you played, then make a guess about their mood.", nameLabel: "What would you like to name your puppy?", namePlaceholder: "Your puppy’s name", begin: "Meet my puppy", language: "Language", nameRequired: "Please enter a name for your puppy.", greeting: "Good morning, your puppy", beginDay: "Start today’s visit", day: "Day", todayDone: "You’ve already spent time with {name} today! See you tomorrow!", close: "Got it", treatTitle: "A little treat", treatText: "Your puppy has a tasty snack.", playTitle: "Let’s play tug-of-war", playText: "Hold the rope and give it a gentle tug!", feed: "Feed {name}", play: "Play tug-of-war", fed: "Yum! {name} enjoyed the treat.", played: "What a fun game!", continue: "Continue", moodQuestion: "After today’s activities, how do you think {name} feels?", happier: "Happier", sadder: "Sadder", choose: "Choose the feeling that seems right to you.", feedback: "Here’s how {name} feels today", happy: "Happy and wagging!", sad: "A little blue today.", imagine: "Take a moment to picture the scene", imagineText: "Imagine {name} enjoying today’s activities…", seconds: "{n} seconds", complete: "That’s all for today!", completeText: "Thanks for spending time with {name}. Come back tomorrow for another little adventure.", done: "See you tomorrow", idleTitle: "A quiet moment", idleText: "{name} is resting nearby. You can visit again tomorrow.", prototype: "Interactive prototype · Your progress is saved on this device.", changeLanguage: "Language", touchHint: "Touch and hold", status: "Today’s visit is complete", nameEdit: "Use another puppy", restartNote: "This prototype stores one participant on this device. Use your private recovery code to restore this participant on another device."
+    title: "Puppy Day",
+    tagline: "A little moment together, every day.",
+    intro: "Meet your puppy and spend a few moments together each day. You’ll see what your puppy ate and how you played, then make a guess about their mood.",
+    nameLabel: "What would you like to name your puppy?",
+    namePlaceholder: "Your puppy’s name",
+    begin: "Meet my puppy",
+    language: "Language",
+    nameRequired: "Please enter a name for your puppy.",
+    greeting: "Good morning, your puppy",
+    beginDay: "Start today’s visit",
+    day: "Day",
+    todayDone: "You’ve already spent time with {name} today! See you tomorrow!",
+    close: "Got it",
+    treatTitle: "A little treat",
+    treatText: "Your puppy has a tasty snack.",
+    playTitle: "Let’s play tug-of-war",
+    playText: "Hold the rope and give it a gentle tug!",
+    feed: "Feed {name}",
+    play: "Play tug-of-war",
+    fed: "Yum! {name} enjoyed the treat.",
+    played: "What a fun game!",
+    continue: "Continue",
+    moodQuestion: "After today’s activities, how do you think {name} feels?",
+    happier: "Happier",
+    sadder: "Sadder",
+    choose: "Choose the feeling that seems right to you.",
+    feedback: "Here’s how {name} feels today",
+    happy: "Happy and wagging!",
+    sad: "A little blue today.",
+    imagine: "Take a moment to picture the scene",
+    imagineText: "Imagine {name} enjoying today’s activities…",
+    seconds: "{n} seconds",
+    complete: "That’s all for today!",
+    completeText: "Thanks for spending time with {name}. Come back tomorrow for another little adventure.",
+    done: "See you tomorrow",
+    idleTitle: "A quiet moment",
+    idleText: "{name} is resting nearby. You can visit again tomorrow.",
+    prototype: "Interactive prototype · Your progress is saved on this device.",
+    changeLanguage: "Language",
+    touchHint: "Touch and hold",
+    status: "Today’s visit is complete",
+    nameEdit: "Use another puppy",
+    restartNote: "This prototype stores one participant on this device. Use your private recovery code to restore this participant on another device."
   },
   zh: {
-    intro: "认识这只小狗。每个研究日会展示两种食物中的一种，以及两种活动中的一种。",
-    title: "小狗的每一天", tagline: "每天，和它共度一小段时光。", intro: "认识你的小狗，每天花一点时间陪陪它。看看它今天吃了什么、玩了什么，然后猜猜它的心情。", nameLabel: "你想给小狗取什么名字？", namePlaceholder: "小狗的名字", begin: "认识我的小狗", language: "语言", nameRequired: "请先给小狗取个名字。", greeting: "早上好，你的小狗", beginDay: "开始今天的互动", day: "第", todayDone: "你今天已经和{name}互动过了！明天再见吧！", close: "知道了", treatTitle: "来吃点小零食", treatText: "小狗有一份美味的小零食。", playTitle: "来玩拔河吧", playText: "按住绳子，轻轻拉一拉！", feed: "喂{name}", play: "玩拔河", fed: "真香！{name}很喜欢这份零食。", played: "玩得真开心！", continue: "继续", moodQuestion: "今天吃过、玩过之后，你觉得{name}心情怎么样？", happier: "更开心", sadder: "更难过", choose: "选一个最符合你感觉的心情。", feedback: "看看{name}今天的心情", happy: "开心地摇着尾巴！", sad: "今天有一点点低落。", imagine: "花一点时间想象这个场景", imagineText: "想象{name}享受今天的活动……", seconds: "还需{n}秒", complete: "今天就到这里啦！", completeText: "谢谢你陪伴{name}。明天再来开启新的小冒险吧。", done: "明天见", idleTitle: "安静休息一会儿", idleText: "{name}正在旁边休息，明天可以再来看它。", prototype: "交互原型 · 进度保存在此设备上。", changeLanguage: "语言", touchHint: "按住互动", status: "今天的互动已完成", nameEdit: "换一只小狗", restartNote: "原型目前在此设备上保存一位参与者。请妥善保存恢复码，以便换设备后恢复参与者身份。"
+    title: "小狗的每一天",
+    tagline: "每天，和它共度一小段时光。",
+    intro: "认识你的小狗，每天花一点时间陪陪它。看看它今天吃了什么、玩了什么，然后猜猜它的心情。",
+    nameLabel: "你想给小狗取什么名字？",
+    namePlaceholder: "小狗的名字",
+    begin: "认识我的小狗",
+    language: "语言",
+    nameRequired: "请先给小狗取个名字。",
+    greeting: "早上好，你的小狗",
+    beginDay: "开始今天的互动",
+    day: "第",
+    todayDone: "你今天已经和{name}互动过了！明天再见吧！",
+    close: "知道了",
+    treatTitle: "来吃点小零食",
+    treatText: "小狗有一份美味的小零食。",
+    playTitle: "来玩拔河吧",
+    playText: "按住绳子，轻轻拉一拉！",
+    feed: "喂{name}",
+    play: "玩拔河",
+    fed: "真香！{name}很喜欢这份零食。",
+    played: "玩得真开心！",
+    continue: "继续",
+    moodQuestion: "今天吃过、玩过之后，你觉得{name}心情怎么样？",
+    happier: "更开心",
+    sadder: "更难过",
+    choose: "选一个最符合你感觉的心情。",
+    feedback: "看看{name}今天的心情",
+    happy: "开心地摇着尾巴！",
+    sad: "今天有一点点低落。",
+    imagine: "花一点时间想象这个场景",
+    imagineText: "想象{name}享受今天的活动……",
+    seconds: "还需{n}秒",
+    complete: "今天就到这里啦！",
+    completeText: "谢谢你陪伴{name}。明天再来开启新的小冒险吧。",
+    done: "明天见",
+    idleTitle: "安静休息一会儿",
+    idleText: "{name}正在旁边休息，明天可以再来看它。",
+    prototype: "交互原型 · 进度保存在此设备上。",
+    changeLanguage: "语言",
+    touchHint: "按住互动",
+    status: "今天的互动已完成",
+    nameEdit: "换一只小狗",
+    restartNote: "原型目前在此设备上保存一位参与者。请妥善保存恢复码，以便换设备后恢复参与者身份。"
   },
   es: {
-    intro: "Conoce al cachorro. Cada día del estudio se mostrará uno de dos alimentos y una de dos actividades.",
-    title: "Un día con tu cachorro", tagline: "Un ratito juntos cada día.", intro: "Conoce a tu cachorro y pasa unos minutos con él cada día. Verás qué comió y cómo jugaron, y después imaginarás cómo se siente.", nameLabel: "¿Qué nombre quieres ponerle a tu cachorro?", namePlaceholder: "Nombre de tu cachorro", begin: "Conocer a mi cachorro", language: "Idioma", nameRequired: "Escribe un nombre para tu cachorro.", greeting: "Buenos días, tu cachorro", beginDay: "Empezar la visita de hoy", day: "Día", todayDone: "¡Hoy ya pasaste tiempo con {name}! ¡Hasta mañana!", close: "Entendido", treatTitle: "Un pequeño premio", treatText: "Tu cachorro tiene un bocadito delicioso.", playTitle: "¡A jugar al tira y afloja!", playText: "Sujeta la cuerda y tira suavemente.", feed: "Darle de comer a {name}", play: "Jugar al tira y afloja", fed: "¡Qué rico! A {name} le encantó.", played: "¡Qué juego tan divertido!", continue: "Continuar", moodQuestion: "Después de las actividades de hoy, ¿cómo crees que se siente {name}?", happier: "Más feliz", sadder: "Más triste", choose: "Elige el sentimiento que te parezca adecuado.", feedback: "Así se siente {name} hoy", happy: "¡Feliz y moviendo la cola!", sad: "Hoy está un poquito triste.", imagine: "Imagina la escena un momento", imagineText: "Imagina a {name} disfrutando las actividades de hoy…", seconds: "{n} segundos", complete: "¡Eso es todo por hoy!", completeText: "Gracias por pasar tiempo con {name}. Vuelve mañana para otra pequeña aventura.", done: "Hasta mañana", idleTitle: "Un momento tranquilo", idleText: "{name} está descansando cerca. Puedes volver mañana.", prototype: "Prototipo interactivo · El progreso se guarda en este dispositivo.", changeLanguage: "Idioma", touchHint: "Mantén pulsado", status: "La visita de hoy ha terminado", nameEdit: "Elegir otro cachorro", restartNote: "Este prototipo guarda una persona por dispositivo. Guarda tu código privado para restaurar al participante en otro dispositivo."
+    title: "Un día con tu cachorro",
+    tagline: "Un ratito juntos cada día.",
+    intro: "Conoce a tu cachorro y pasa unos minutos con él cada día. Verás qué comió y cómo jugaron, y después imaginarás cómo se siente.",
+    nameLabel: "¿Qué nombre quieres ponerle a tu cachorro?",
+    namePlaceholder: "Nombre de tu cachorro",
+    begin: "Conocer a mi cachorro",
+    language: "Idioma",
+    nameRequired: "Escribe un nombre para tu cachorro.",
+    greeting: "Buenos días, tu cachorro",
+    beginDay: "Empezar la visita de hoy",
+    day: "Día",
+    todayDone: "¡Hoy ya pasaste tiempo con {name}! ¡Hasta mañana!",
+    close: "Entendido",
+    treatTitle: "Un pequeño premio",
+    treatText: "Tu cachorro tiene un bocadito delicioso.",
+    playTitle: "¡A jugar al tira y afloja!",
+    playText: "Sujeta la cuerda y tira suavemente.",
+    feed: "Darle de comer a {name}",
+    play: "Jugar al tira y afloja",
+    fed: "¡Qué rico! A {name} le encantó.",
+    played: "¡Qué juego tan divertido!",
+    continue: "Continuar",
+    moodQuestion: "Después de las actividades de hoy, ¿cómo crees que se siente {name}?",
+    happier: "Más feliz",
+    sadder: "Más triste",
+    choose: "Elige el sentimiento que te parezca adecuado.",
+    feedback: "Así se siente {name} hoy",
+    happy: "¡Feliz y moviendo la cola!",
+    sad: "Hoy está un poquito triste.",
+    imagine: "Imagina la escena un momento",
+    imagineText: "Imagina a {name} disfrutando las actividades de hoy…",
+    seconds: "{n} segundos",
+    complete: "¡Eso es todo por hoy!",
+    completeText: "Gracias por pasar tiempo con {name}. Vuelve mañana para otra pequeña aventura.",
+    done: "Hasta mañana",
+    idleTitle: "Un momento tranquilo",
+    idleText: "{name} está descansando cerca. Puedes volver mañana.",
+    prototype: "Prototipo interactivo · El progreso se guarda en este dispositivo.",
+    changeLanguage: "Idioma",
+    touchHint: "Mantén pulsado",
+    status: "La visita de hoy ha terminado",
+    nameEdit: "Elegir otro cachorro",
+    restartNote: "Este prototipo guarda una persona por dispositivo. Guarda tu código privado para restaurar al participante en otro dispositivo."
   }
 };
 const authCopy = {
-  en: { emulator: "Local test mode: submissions are stored only in the emulator on this computer.", recover: "I already have a recovery code", codeTitle: "Save your recovery code", codeText: "Keep this private code somewhere safe. It is the only way to restore this participant on another device.", codeAction: "Copy code", codeSaved: "I saved my code", codeMissing: "Your recovery code is not available in this browser. Create a new one.", makeCode: "Create a new code", recoverTitle: "Restore your participant", codeLabel: "Recovery code", restore: "Restore my puppy", localOnly: "Firebase is not configured. This run is saved only on this device and is not sent to the study database.", saveFailed: "We could not save today’s response. Please stay on this page and try again.", saved: "Response saved securely.", customCodeLabel: "Choose your own recovery code", customCodeHint: "Use 8–80 characters so it is easy for you to remember.", customCodeAction: "Save my recovery code", customCodeSaved: "Recovery code updated.", customCodeInvalid: "Enter a recovery code between 8 and 80 characters.", manageCode: "Recovery code", databaseNotice: "Study test: responses are saved to the study database." },
-  zh: { emulator: "本地模拟模式：提交记录只保存在这台电脑的模拟器中。", recover: "我有参与者恢复码", codeTitle: "请保存恢复码", codeText: "请妥善保管此私人代码。换设备恢复同一参与者身份时需要使用它。", codeAction: "复制恢复码", codeSaved: "我已保存恢复码", codeMissing: "此浏览器中没有恢复码，请生成一个新码。", makeCode: "生成新恢复码", recoverTitle: "恢复已有参与者", codeLabel: "参与者恢复码", restore: "恢复我的小狗", localOnly: "Firebase 尚未配置。本次记录仅保存在此设备，不会发送到研究数据库。", saveFailed: "今天的回答暂未保存。请留在此页面并重试。", saved: "回答已保存。", customCodeLabel: "设置你自己的恢复码", customCodeHint: "请输入 8–80 个字符，选一个你自己记得住的。", customCodeAction: "保存我的恢复码", customCodeSaved: "恢复码已更新。", customCodeInvalid: "请输入 8–80 个字符的恢复码。", manageCode: "恢复码", databaseNotice: "研究测试：回答将保存到研究数据库。" },
-  es: { emulator: "Modo de prueba local: las respuestas solo se guardan en el emulador de este equipo.", recover: "Ya tengo un código de recuperación", codeTitle: "Guarda tu código de recuperación", codeText: "Guarda este código privado en un lugar seguro. Lo necesitarás para restaurar este participante en otro dispositivo.", codeAction: "Copiar código", codeSaved: "He guardado mi código", codeMissing: "Este navegador no tiene el código. Crea uno nuevo.", makeCode: "Crear código nuevo", recoverTitle: "Restaurar participante", codeLabel: "Código de recuperación", restore: "Restaurar mi cachorro", localOnly: "Firebase no está configurado. Esta sesión solo se guarda en este dispositivo y no se envía a la base de datos.", saveFailed: "No pudimos guardar la respuesta de hoy. Quédate en esta página e inténtalo de nuevo.", saved: "Respuesta guardada.", customCodeLabel: "Elige tu propio código de recuperación", customCodeHint: "Usa entre 8 y 80 caracteres para que te resulte fácil recordarlo.", customCodeAction: "Guardar mi código", customCodeSaved: "Código de recuperación actualizado.", customCodeInvalid: "Introduce un código de recuperación de 8 a 80 caracteres.", manageCode: "Código de recuperación", databaseNotice: "Prueba del estudio: las respuestas se guardan en la base de datos del estudio." }
+  en: {
+    emulator: "Local test mode: submissions are stored only in the emulator on this computer.",
+    recover: "I already have a recovery code",
+    codeTitle: "Save your recovery code",
+    codeText: "Keep this private code somewhere safe. It is the only way to restore this participant on another device.",
+    codeAction: "Copy code",
+    codeSaved: "I saved my code",
+    codeMissing: "Your recovery code is not available in this browser. Create a new one.",
+    makeCode: "Create a new code",
+    recoverTitle: "Restore your participant",
+    codeLabel: "Recovery code",
+    restore: "Restore my puppy",
+    localOnly: "Firebase is not configured. This run is saved only on this device and is not sent to the study database.",
+    saveFailed: "We could not save today’s response. Please stay on this page and try again.",
+    saved: "Response saved securely.",
+    customCodeLabel: "Choose your own recovery code",
+    customCodeHint: "Use 8 to 80 characters so it is easy for you to remember.",
+    customCodeAction: "Save my recovery code",
+    customCodeSaved: "Recovery code updated.",
+    customCodeInvalid: "Enter a recovery code between 8 and 80 characters.",
+    manageCode: "Recovery code",
+    databaseNotice: "Study test: responses are saved to the study database."
+  },
+  zh: {
+    emulator: "本地模拟模式：提交记录只保存在这台电脑的模拟器中。",
+    recover: "我有参与者恢复码",
+    codeTitle: "请保存恢复码",
+    codeText: "请妥善保管此私人代码。换设备恢复同一参与者身份时需要使用它。",
+    codeAction: "复制恢复码",
+    codeSaved: "我已保存恢复码",
+    codeMissing: "此浏览器中没有恢复码，请生成一个新码。",
+    makeCode: "生成新恢复码",
+    recoverTitle: "恢复已有参与者",
+    codeLabel: "参与者恢复码",
+    restore: "恢复我的小狗",
+    localOnly: "Firebase 尚未配置。本次记录仅保存在此设备，不会发送到研究数据库。",
+    saveFailed: "今天的回答暂未保存。请留在此页面并重试。",
+    saved: "回答已安全保存。",
+    customCodeLabel: "设置你自己的恢复码",
+    customCodeHint: "请输入 8 到 80 个字符，选一个你自己记得住的。",
+    customCodeAction: "保存我的恢复码",
+    customCodeSaved: "恢复码已更新。",
+    customCodeInvalid: "请输入 8 到 80 个字符的恢复码。",
+    manageCode: "恢复码",
+    databaseNotice: "研究测试：回答将保存到研究数据库。"
+  },
+  es: {
+    emulator: "Modo de prueba local: las respuestas solo se guardan en el emulador de este equipo.",
+    recover: "Ya tengo un código de recuperación",
+    codeTitle: "Guarda tu código de recuperación",
+    codeText: "Guarda este código privado en un lugar seguro. Lo necesitarás para restaurar este participante en otro dispositivo.",
+    codeAction: "Copiar código",
+    codeSaved: "He guardado mi código",
+    codeMissing: "Este navegador no tiene el código. Crea uno nuevo.",
+    makeCode: "Crear código nuevo",
+    recoverTitle: "Restaurar participante",
+    codeLabel: "Código de recuperación",
+    restore: "Restaurar mi cachorro",
+    localOnly: "Firebase no está configurado. Esta sesión solo se guarda en este dispositivo y no se envía a la base de datos.",
+    saveFailed: "No pudimos guardar la respuesta de hoy. Quédate en esta página e inténtalo de nuevo.",
+    saved: "Respuesta guardada.",
+    customCodeLabel: "Elige tu propio código de recuperación",
+    customCodeHint: "Usa entre 8 y 80 caracteres para que te resulte fácil recordarlo.",
+    customCodeAction: "Guardar mi código",
+    customCodeSaved: "Código de recuperación actualizado.",
+    customCodeInvalid: "Introduce un código de recuperación de 8 a 80 caracteres.",
+    manageCode: "Código de recuperación",
+    databaseNotice: "Prueba del estudio: las respuestas se guardan en la base de datos del estudio."
+  }
 };
 const neutralCopy = {
   en: {
@@ -92,7 +281,7 @@ const neutralCopy = {
     surveyTitle: "回答几个关于今天的问题",
     foodInfluenceQuestion: "你认为食物会影响 Puppy 的 E 情绪吗？",
     activityInfluenceQuestion: "你认为活动会影响 Puppy 的 E 情绪吗？",
-    yes: "有",
+    yes: "是",
     noEffect: "没有",
     surveyScoreQuestion: "你认为 Puppy 的 E 情绪水平是多少？请选择 0 到 12 的整数。",
     foodComparisonQuestion: "哪种食物对 E 的影响更大？",
@@ -268,15 +457,17 @@ function nextVisitText(kind, vars = {}) {
     if (kind === "lockedTitle") return `你已经完成了 ${vars.name} 当前这个测试时段的互动！`;
     if (kind === "lockedBody") return `${vars.name} 正在休息。快速测试模式下，每 ${minutes} 分钟会解锁下一天。`;
     if (kind === "done") return "等待下一时段";
+    return "";
   }
   if (language === "es") {
-    if (kind === "complete") return `Gracias por pasar tiempo con ${vars.name}. El modo de prueba rápida está activo: un nuevo día del estudio se desbloquea cada ${minutes} minutos.`;
-    if (kind === "lockedTitle") return `Ya completaste el bloque actual de prueba con ${vars.name}.`;
-    if (kind === "lockedBody") return `${vars.name} está descansando. En el modo rápido, el siguiente día se desbloquea cada ${minutes} minutos.`;
-    if (kind === "done") return "Esperar el siguiente bloque";
+    if (kind === "complete") return `Gracias por pasar tiempo con ${vars.name}. El modo de prueba rápida desbloquea un nuevo día del estudio cada ${minutes} minutos.`;
+    if (kind === "lockedTitle") return `¡Ya completaste este bloque de estudio con ${vars.name}!`;
+    if (kind === "lockedBody") return `${vars.name} está descansando. En el modo de prueba rápida, el siguiente día se desbloquea cada ${minutes} minutos.`;
+    if (kind === "done") return "Esperar al siguiente bloque";
+    return "";
   }
-  if (kind === "complete") return `Thanks for spending time with ${vars.name}. Quick test mode is on: a new study day unlocks every ${minutes} minutes.`;
-  if (kind === "lockedTitle") return `You’ve already finished ${vars.name}’s current test block.`;
+  if (kind === "complete") return `Thanks for spending time with ${vars.name}. Quick test mode unlocks a new study day every ${minutes} minutes.`;
+  if (kind === "lockedTitle") return `You’ve already completed this study block with ${vars.name}!`;
   if (kind === "lockedBody") return `${vars.name} is resting. In quick test mode, the next study day unlocks every ${minutes} minutes.`;
   if (kind === "done") return "Wait for next block";
   return "";
@@ -364,6 +555,7 @@ function puppy(name, idle = false, score = 5) {
 function languagePicker() { return `<label class="language-picker"><span>${t("language")}</span><select id="language-select" aria-label="${t("language")}"><option value="en" ${language === "en" ? "selected" : ""}>English</option><option value="zh" ${language === "zh" ? "selected" : ""}>中文</option><option value="es" ${language === "es" ? "selected" : ""}>Español</option></select></label>`; }
 function bindLanguage() { document.querySelector("#language-select")?.addEventListener("change", e => { language = e.target.value; if (state) { state.language = language; saveState(); } render(); }); }
 function render() {
+  window.PuppyPhaserBridge?.unmount?.();
   if (state?.completedToday && state.completedDate !== studyPeriodKey()) { state.completedToday = false; state.screen = "home"; feedDone = false; playDone = false; state.actualMood = null; state.prediction = null; state.predictedEScore = null; state.surveyAnswers = null; state.currentTrial = null; state.interactions = { fed: false, played: false }; state.requestId = null; saveState(); }
   if (state && !state.environmentIntroSeen && state.screen === "home") state.screen = "environment-intro";
   document.documentElement.lang = language === "zh" ? "zh-CN" : language === "es" ? "es" : "en";
@@ -475,27 +667,65 @@ function activityName(trial = state.currentTrial) {
   return trial?.aLabel || (trial?.a === 1 ? (language === "zh" ? "拔河" : language === "es" ? "tira y afloja" : "tug-of-war") : (language === "zh" ? "捡飞盘" : language === "es" ? "buscar" : "fetch"));
 }
 function renderActivities() {
-  feedDone = Boolean(state.interactions?.fed); playDone = Boolean(state.interactions?.played);
+  feedDone = Boolean(state.interactions?.fed);
+  playDone = Boolean(state.interactions?.played);
   const trial = state.currentTrial;
   const food = foodName(trial);
   const activity = activityName(trial);
   const foodIcon = trial.t === 1 ? "🥕" : "🐟";
   const activityIsTug = trial.a === 1;
   const activityIcon = activityIsTug ? "🪢" : "🥏";
-  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span><span class="step-pill">${t("day")} ${studyDay()} · 1 / 3</span></header><section class="activity-screen"><div class="activity-heading"><p class="eyebrow">${t("day")} ${studyDay()} · T + A</p><h1>${escapeHtml(state.puppyName)}’s day</h1><p>${t("treatText")} ${t("playText")}</p></div>  <div id="phaser-scene-mount" class="phaser-scene-mount" data-phaser-pending="true" data-phaser-scene="daily-yard" aria-label="Puppy interaction scene"><div class="environment-scene daily-scene"><span class="scene-prop prop-food-bag" aria-hidden="true">🛍️</span><span class="scene-prop prop-bowl" aria-hidden="true">🥣</span><span class="scene-prop prop-rope" aria-hidden="true">🪢</span><span class="scene-prop prop-disc" aria-hidden="true">🥏</span><span class="scene-prop prop-bed" aria-hidden="true">🛏️</span>${puppy(state.puppyName, false, isSurveyDay(studyDay()) ? 5 : trial.e)}</div></div><article class="activity-card interaction-card"><div><p class="eyebrow">T · ${escapeHtml(food)}</p><h2>${t("treatTitle")}</h2><p>${t("treatText")}</p></div><div class="food-playground"><span class="interaction-arrow" aria-hidden="true">👇</span><button id="food-token" class="drag-token food-token" type="button" aria-label="${t("foodArrow")}" ${feedDone ? "disabled" : ""}>${foodIcon}</button><div id="food-bowl-target" class="food-bowl-target" role="img" aria-label="Dog food bowl">🥣</div></div><div class="interaction-meter"><span id="food-fill"></span></div><small id="food-status" class="interaction-status" aria-live="polite">${feedDone ? t("fed") : t("foodArrow")}</small></article><article class="activity-card interaction-card"><div><p class="eyebrow">A · ${escapeHtml(activity)}</p><h2>${t("playTitle")}</h2><p>${t("playText")}</p></div><div class="activity-playground ${activityIsTug ? "is-tug" : "is-fetch"}"><span class="activity-dog-target" id="activity-dog-target" aria-hidden="true">🐶</span><span class="rope-line" aria-hidden="true">〰〰〰〰〰</span><button id="activity-token" class="drag-token activity-token" type="button" aria-label="${t("activityArrow")}" ${playDone ? "disabled" : ""}>${playDone ? "✓" : activityIcon}</button><span class="interaction-arrow activity-arrow" aria-hidden="true">👆</span></div><div class="interaction-meter"><span id="activity-fill"></span></div><small id="activity-status" class="interaction-status" aria-live="polite">${playDone ? t("played") : activityIsTug ? t("tugInstruction") : t("fetchTarget")}</small></article><button id="activities-next" class="button button-primary button-wide" ${feedDone && playDone ? "" : "disabled"}>${t("continue")}</button></section>`;
-  const foodToken = document.querySelector("#food-token"); const foodTarget = document.querySelector("#food-bowl-target");
-  foodToken.addEventListener("pointerdown", startFoodDrag); foodToken.addEventListener("pointermove", moveFoodDrag); foodToken.addEventListener("pointerup", finishFoodDrag); foodToken.addEventListener("pointercancel", resetFoodDrag); foodToken.addEventListener("lostpointercapture", resetFoodDrag); foodToken.addEventListener("click", () => triggerFoodInteraction()); foodTarget?.addEventListener("click", () => triggerFoodInteraction());
-  const activityToken = document.querySelector("#activity-token"); const activityTarget = document.querySelector("#activity-dog-target");
-  activityToken.addEventListener("pointerdown", startActivityDrag); activityToken.addEventListener("pointermove", moveActivityDrag); activityToken.addEventListener("pointerup", finishActivityDrag); activityToken.addEventListener("pointercancel", cancelActivityDrag); activityToken.addEventListener("lostpointercapture", cancelActivityDrag);
-  if (activityIsTug) activityToken.addEventListener("pointerleave", cancelActivityDrag); else { activityToken.addEventListener("click", () => triggerActivityInteraction()); activityTarget?.addEventListener("click", () => triggerActivityInteraction()); }
-  document.querySelector("#activities-next").addEventListener("click", () => { if (feedDone && playDone) { state.screen = "question"; saveState(); render(); } });
-  window.dispatchEvent(new CustomEvent("puppy:phaser-mount", { detail: { mount: document.querySelector("#phaser-scene-mount"), trial, onFoodComplete: () => completeInteraction("fed", 8000), onActivityComplete: () => completeInteraction("played", 8000) } }));
+  app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span><span class="step-pill">${t("day")} ${studyDay()} · 1 / 3</span></header><section class="activity-screen"><div class="activity-heading activity-heading-playroom"><p class="eyebrow">${t("day")} ${studyDay()} · T + A</p><p class="playroom-badge">Golden Retriever Playroom · Portrait Build</p><h1>${escapeHtml(state.puppyName)}’s day</h1><p>Pet your golden retriever, feed bite by bite, then finish the play activity.</p></div><div id="phaser-scene-mount" class="phaser-scene-mount" data-phaser-pending="true" data-phaser-scene="daily-yard" aria-label="Puppy interaction scene"><div class="environment-scene daily-scene"><span class="scene-prop prop-food-bag" aria-hidden="true">🛍️</span><span class="scene-prop prop-bowl" aria-hidden="true">🥣</span><span class="scene-prop prop-rope" aria-hidden="true">🪢</span><span class="scene-prop prop-disc" aria-hidden="true">🥏</span><span class="scene-prop prop-bed" aria-hidden="true">🛏️</span>${puppy(state.puppyName, false, isSurveyDay(studyDay()) ? 5 : trial.e)}</div></div><div class="interaction-fallback"><article class="activity-card interaction-card"><div><p class="eyebrow">T · ${escapeHtml(food)}</p><h2>${t("treatTitle")}</h2><p>${t("treatText")}</p></div><div class="food-playground"><span class="interaction-arrow" aria-hidden="true">👇</span><button id="food-token" class="drag-token food-token" type="button" aria-label="${t("foodArrow")}" ${feedDone ? "disabled" : ""}>${foodIcon}</button><div id="food-bowl-target" class="food-bowl-target" role="img" aria-label="Dog food bowl">🥣</div></div><div class="interaction-meter"><span id="food-fill"></span></div><small id="food-status" class="interaction-status" aria-live="polite">${feedDone ? t("fed") : t("foodArrow")}</small></article><article class="activity-card interaction-card"><div><p class="eyebrow">A · ${escapeHtml(activity)}</p><h2>${t("playTitle")}</h2><p>${t("playText")}</p></div><div class="activity-playground ${activityIsTug ? "is-tug" : "is-fetch"}"><span class="activity-dog-target" id="activity-dog-target" aria-hidden="true">🐶</span><span class="rope-line" aria-hidden="true">〰〰〰〰〰</span><button id="activity-token" class="drag-token activity-token" type="button" aria-label="${t("activityArrow")}" ${playDone ? "disabled" : ""}>${playDone ? "✓" : activityIcon}</button><span class="interaction-arrow activity-arrow" aria-hidden="true">👆</span></div><div class="interaction-meter"><span id="activity-fill"></span></div><small id="activity-status" class="interaction-status" aria-live="polite">${playDone ? t("played") : activityIsTug ? t("tugInstruction") : t("fetchTarget")}</small></article></div><button id="activities-next" class="button button-primary button-wide phaser-continue" ${feedDone && playDone ? "" : "disabled"}>${t("continue")}</button></section>`;
+  const foodToken = document.querySelector("#food-token");
+  const foodTarget = document.querySelector("#food-bowl-target");
+  foodToken.addEventListener("pointerdown", startFoodDrag);
+  foodToken.addEventListener("pointermove", moveFoodDrag);
+  foodToken.addEventListener("pointerup", finishFoodDrag);
+  foodToken.addEventListener("pointercancel", resetFoodDrag);
+  foodToken.addEventListener("lostpointercapture", resetFoodDrag);
+  foodToken.addEventListener("click", () => triggerFoodInteraction());
+  foodTarget?.addEventListener("click", () => triggerFoodInteraction());
+  const activityToken = document.querySelector("#activity-token");
+  const activityTarget = document.querySelector("#activity-dog-target");
+  activityToken.addEventListener("pointerdown", startActivityDrag);
+  activityToken.addEventListener("pointermove", moveActivityDrag);
+  activityToken.addEventListener("pointerup", finishActivityDrag);
+  activityToken.addEventListener("pointercancel", cancelActivityDrag);
+  activityToken.addEventListener("lostpointercapture", cancelActivityDrag);
+  if (activityIsTug) activityToken.addEventListener("pointerleave", cancelActivityDrag);
+  else {
+    activityToken.addEventListener("click", () => triggerActivityInteraction());
+    activityTarget?.addEventListener("click", () => triggerActivityInteraction());
+  }
+  document.querySelector("#activities-next").addEventListener("click", () => {
+    if (feedDone && playDone) {
+      state.screen = "question";
+      saveState();
+      render();
+    }
+  });
+  requestPhaserMount({ mount: document.querySelector("#phaser-scene-mount"), trial, puppyName: state.puppyName, studyDay: studyDay(), foodLabel: food, activityLabel: activity, onFoodComplete: () => completeInteraction("fed", 8000), onActivityComplete: () => completeInteraction("played", 8000) });
 }
 const INTERACTION_MS = 8000;
 let interactionStartedAt = 0;
 let interactionKind = null;
 let dragStart = null;
 let dragDistance = 0;
+let phaserMountTimer = null;
+function requestPhaserMount(detail, attempt = 0) {
+  if (!detail) return;
+  window.__puppyPendingPhaserDetail = detail;
+  detail.mount?.closest(".activity-screen")?.classList.toggle("has-phaser-scene", Boolean(window.Phaser));
+  if (window.PuppyPhaserBridge?.start?.(detail)) return;
+  window.dispatchEvent(new CustomEvent("puppy:phaser-mount", { detail }));
+  if (attempt >= 20) return;
+  clearTimeout(phaserMountTimer);
+  phaserMountTimer = setTimeout(() => {
+    const mount = document.querySelector("#phaser-scene-mount");
+    if (!mount?.isConnected) return;
+    requestPhaserMount({ ...detail, mount }, attempt + 1);
+  }, 200);
+}
 function updateInteractionProgress(fillId, statusId, startedAt, frameId) { const elapsed = Math.min(INTERACTION_MS, performance.now() - startedAt); const fill = document.getElementById(fillId); if (fill) fill.style.width = `${elapsed / INTERACTION_MS * 100}%`; const statusNode = document.getElementById(statusId); if (statusNode) statusNode.textContent = t("secondsRemaining", { n: Math.ceil((INTERACTION_MS - elapsed) / 1000) }); if (elapsed >= INTERACTION_MS) { completeInteraction(frameId, INTERACTION_MS); return; } timer = setTimeout(() => updateInteractionProgress(fillId, statusId, startedAt, frameId), 100); }
 function startTimedInteraction(kind, fillId, statusId) { clearTimeout(timer); interactionKind = kind; interactionStartedAt = performance.now(); updateInteractionProgress(fillId, statusId, interactionStartedAt, kind); }
 function triggerFoodInteraction() { if (feedDone || interactionKind) return; const token = document.querySelector("#food-token"); if (!token || token.disabled) return; dragStart = null; token.classList.remove("is-dragging"); token.classList.add("food-in-bowl"); token.style.transform = ""; startTimedInteraction("fed", "food-fill", "food-status"); }
@@ -509,7 +739,7 @@ function moveActivityDrag(event) { if (!dragStart) return; dragDistance += Math.
 function finishActivityDrag(event) { if (!dragStart) return; if (playDone) { dragStart = null; event.currentTarget.style.transform = ""; event.currentTarget.classList.remove("is-dragging"); return; } const wasTug = interactionKind === "tug"; const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("#activity-dog-target"); dragStart = null; event.currentTarget.classList.remove("is-dragging"); if (wasTug) { if (playDone) return; clearTimeout(timer); interactionKind = null; event.currentTarget.style.transform = ""; document.querySelector(".activity-playground")?.classList.remove("rope-pulling"); document.querySelector("#activity-fill")?.style.setProperty("width", "0%"); document.querySelector("#activity-status").textContent = t("tugInstruction"); return; } if (target) { triggerActivityInteraction(); } else { interactionKind = null; event.currentTarget.style.transform = ""; } }
 function cancelActivityDrag(event) { if (interactionKind === "tug") clearTimeout(timer); interactionKind = null; dragStart = null; event.currentTarget.style.transform = ""; event.currentTarget.classList.remove("is-dragging"); document.querySelector("#activity-fill")?.style.setProperty("width", "0%"); const statusNode = document.querySelector("#activity-status"); if (statusNode) statusNode.textContent = state.currentTrial.a === 1 ? t("tugInstruction") : t("fetchTarget"); }
 function completeInteraction(kind, durationMs) { clearTimeout(timer); interactionKind = null; if (kind === "fed") { feedDone = true; state.interactions = { ...(state.interactions || {}), fed: true, foodDurationMs: durationMs }; const token = document.querySelector("#food-token"); if (token) token.disabled = true; const statusNode = document.querySelector("#food-status"); if (statusNode) statusNode.textContent = t("fed"); } if (kind === "played") { playDone = true; state.interactions = { ...(state.interactions || {}), played: true, activityDurationMs: durationMs }; const token = document.querySelector("#activity-token"); if (token) { token.disabled = true; token.textContent = "✓"; token.style.transform = ""; } const statusNode = document.querySelector("#activity-status"); if (statusNode) statusNode.textContent = t("played"); document.querySelector(".activity-playground")?.classList.add("interaction-finished"); } saveState(); updateNext(); }
-window.PuppyPhaserBridge = { mount(id, setup) { const mount = document.getElementById(id); if (!mount) return null; mount.dataset.phaserPending = String(!window.Phaser); if (window.Phaser && typeof setup === "function") return setup(mount); return null; }, complete: completeInteraction };
+window.PuppyPhaserBridge = { ...(window.PuppyPhaserBridge || {}), mount(id, setup) { const mount = document.getElementById(id); if (!mount) return null; mount.dataset.phaserPending = String(!window.Phaser); mount.classList.toggle("is-phaser-ready", Boolean(window.Phaser)); if (window.Phaser && typeof setup === "function") return setup(mount); return null; }, complete: completeInteraction, unmount: window.PuppyPhaserBridge?.unmount || (() => {}) };
 function updateNext() { const b = document.querySelector("#activities-next"); if (b) b.disabled = !(feedDone && playDone); }
 function renderQuestion() { app.innerHTML = `<header class="topbar"><span class="brand">🐾 ${t("title")}</span><span class="step-pill">${t("day")} ${studyDay()} · 2 / ${isSurveyDay(studyDay()) ? 4 : 3}</span></header><section class="question-screen"><div class="mini-dog">${puppy(state.puppyName, true, 5)}</div><p class="eyebrow">${t("day")} ${studyDay()}</p><h1>${t("moodQuestion")}</h1><p class="question-subtitle">${t("choose")}</p><label class="score-input-card" for="e-prediction"><span>${t("scoreLabel")}</span><select id="e-prediction"><option value="">—</option>${Array.from({ length: 13 }, (_, score) => `<option value="${score}" ${state.predictedEScore === score ? "selected" : ""}>${score}</option>`).join("")}</select></label><button id="mood-next" class="button button-primary button-wide" ${Number.isInteger(state.predictedEScore) && state.predictedEScore >= 0 && state.predictedEScore <= 12 ? "" : "disabled"}>${t("continue")}</button></section>`; document.querySelector("#e-prediction").addEventListener("change", (event) => { state.predictedEScore = event.target.value === "" ? null : Number(event.target.value); saveState(); document.querySelector("#mood-next").disabled = !Number.isInteger(state.predictedEScore) || state.predictedEScore < 0 || state.predictedEScore > 12; }); document.querySelector("#mood-next").addEventListener("click", () => { state.screen = nextScreenAfterPrediction(studyDay()); saveState(); render(); }); }
 function renderSurvey() {
@@ -777,6 +1007,8 @@ if (isPostgresTrial() && state?.puppyName && (!state.postgresParticipant || !sta
 
 
 resumeFirebaseParticipant();
+
+
 
 
 
