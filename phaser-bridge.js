@@ -879,8 +879,17 @@
           refreshProgress();
         };
 
+        // Taps made while a bite is still flying are remembered (never more
+        // than the bites left) and fed right after, so quick tapping on a
+        // phone does not feel stuck. Counts and completion are unchanged.
+        let queuedBites = 0;
         const feedOneBite = () => {
-          if (progress.busy || flags.fed) return;
+          if (flags.fed) return;
+          if (progress.busy) {
+            const left = FOOD_REQUIRED - progress.fedPieces - 1;
+            if (queuedBites < left) queuedBites += 1;
+            return;
+          }
           progress.busy = true;
           dock.setMode("feed");
           hud.setHint("Feeding one bite...");
@@ -896,9 +905,14 @@
             refreshProgress();
             progress.busy = false;
             if (progress.fedPieces >= FOOD_REQUIRED) {
+              queuedBites = 0;
               completeFood();
             } else {
               hud.setHint(`Nice. Feed ${FOOD_REQUIRED - progress.fedPieces} more bite${FOOD_REQUIRED - progress.fedPieces === 1 ? "" : "s"}.`);
+              if (queuedBites > 0) {
+                queuedBites -= 1;
+                this.time.delayedCall(120, feedOneBite);
+              }
             }
           });
         };
