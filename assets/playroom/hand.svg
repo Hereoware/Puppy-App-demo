@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150" viewBox="0 0 100 150">
+  <!-- A cartoon hand pinching something at the top (grip point = 50,22). -->
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdcbf"/><stop offset="1" stop-color="#f3c29d"/></linearGradient>
+    <linearGradient id="sleeve" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fb8ea"/><stop offset="1" stop-color="#6f98d2"/></linearGradient>
+  </defs>
+  <!-- sleeve and cuff -->
+  <path d="M28 108 Q28 102 34 102 L66 102 Q72 102 72 108 L74 150 L26 150 Z" fill="url(#sleeve)"/>
+  <path d="M36 112 L37 150 M50 112 L50 150 M63 112 L62 150" stroke="#5f86bf" stroke-width="1.4" opacity="0.45"/>
+  <rect x="24" y="94" width="52" height="16" rx="7" fill="#fff6ea" stroke="#e2c8ae" stroke-width="2"/>
+  <!-- palm -->
+  <path d="M30 92 C26 78 26 60 34 50 C40 43 52 41 62 45 C72 49 76 62 74 76 C73 85 70 91 68 94 Z" fill="url(#skin)" stroke="#d99b78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- curled fingers on the right -->
+  <path d="M64 50 C73 49 76 56 72 61 C77 62 78 70 72 73 C77 75 76 83 69 84" fill="url(#skin)" stroke="#d99b78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M61 60 C65 60 68 61 70 62 M61 72 C65 72 68 73 70 74" stroke="#d99b78" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <!-- index finger up -->
+  <path d="M46 52 C45 40 46 30 49 24 C51 20 57 20 58 25 C59 32 58 42 57 52 Z" fill="url(#skin)" stroke="#d99b78" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- thumb meeting the index tip -->
+  <path d="M34 62 C31 52 34 40 41 31 C44 27 49 28 48 33 C47 40 44 48 43 58 Z" fill="url(#skin)" stroke="#d99b78" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M51 26 C53 25 55 25 56 27" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <ellipse cx="40" cy="80" rx="7" ry="4" fill="#ffffff" opacity="0.25"/>
+</svg>

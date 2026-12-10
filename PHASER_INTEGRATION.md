@@ -9,21 +9,38 @@ The daily interaction screen mounts a Phaser pet-game scene inside `#phaser-scen
   (`<link rel="prefetch">`) and runs it when the activity screen opens. The service worker also caches it.
 - `phaser-bridge.js`: the playroom scene. It listens for the `puppy:phaser-mount` event.
 - `assets/puppy/`: the dog, as layered SVG pictures.
-- `assets/playroom/`: props (carrot, fish, bowl, rope, disc, heart, sparkle).
+- `assets/playroom/`: props (carrot, fish, bowl, rope, disc, heart, sparkle, hand).
 - `app.js`: keeps the HTML interaction cards as a fallback and exposes `PuppyPhaserBridge.complete`.
   It unmounts the game whenever the screen changes.
 
-## Current behavior (study rules, unchanged)
+## Daily sequence
 
-- Participants can pet the dog any time by tapping it.
-- Feeding happens bite by bite: tap the snack tray 4 times.
-- Tug days need 3 rope pulls (drag the rope left at least 52 px and let go).
-- Fetch days need 2 disc throws.
+1. **Home, snack choice.** Both snack bags (Carrot, Fish) are shown with a Start button.
+   After Start, both stay on screen for about 1.5 s, then today's bag (from the trial's `t`)
+   is lifted and shaken, and the other bag fades away. Today's bag moves to the side.
+2. **Tease.** A hand takes a piece out of the bag and circles the dog's head; the dog
+   follows it with its head and eyes and hops twice.
+3. **Feeding.** The participant taps anywhere in the scene, 4 times. Each tap, the hand
+   feeds one bite and goes back to the bag for the next one.
+4. **Park.** The scene fades to a park. Two hands hold up the flying disc and the tug rope with a
+   Start button. After Start, today's toy (from the trial's `a`) is raised and shaken, the
+   other one goes away, and the hand puts the toy down.
+5. **Play.** Tug days need 3 rope pulls (drag the rope left at least 52 px and let go);
+   fetch days need 2 disc throws.
+6. **Done.** "Today's puppy tasks are done" is shown and the Continue button below unlocks.
+
+Before today's pick is shown, nothing on screen (dock icons, hints) gives it away.
+Coming back to the page skips finished steps (fed: start at the park; both done: done screen).
+
+## Study rules (unchanged)
+
+- 4 bites, 3 tugs or 2 throws, as before.
 - Completion still goes through `onFoodComplete` / `onActivityComplete` and then `completeInteraction(kind, 8000)`.
   The storage and day logic are unchanged.
 - Each finished task is also checked in to the server right away (`POST /api/participants/:id/tasks`).
   It is sent again just before the answers are submitted; the server ignores repeats.
 - The tail wag speed comes from the trial's E score: `clamp(1700 - E * 100, 320, 1500)` ms.
+- Petting (tap the dog) works in the park and on the done screen.
 - If Phaser cannot be downloaded, the HTML activity cards are shown instead.
 
 ## How the file is organized
@@ -33,8 +50,8 @@ The daily interaction screen mounts a Phaser pet-game scene inside `#phaser-scen
 1. Settings and file locations.
 2. **The dog** (`DOG_RIG` and `createPuppy`).
 3. Room, props, HUD and effects (look only).
-4. Game rules (`createScene`): counts, flags, busy guards, hint texts and completion callbacks.
-   Change this section only when the study design changes.
+4. Game rules and the daily sequence (`createScene`): reveal steps, counts, flags, busy guards,
+   hint texts and completion callbacks. Change this section only when the study design changes.
 5. Loading Phaser and mounting.
 
 All positions are in `layoutFor()`. The colors are in `makePalette()`.

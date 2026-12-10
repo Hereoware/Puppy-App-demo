@@ -7,8 +7,12 @@
 //   4. Game rules (createScene): counts, flags, completion callbacks; unchanged
 //   5. Loading Phaser and mounting the scene
 //
-// The rules in section 4 are Ningzhi's original logic. Sections 2 and 3 only
-// change how things look. See PHASER_INTEGRATION.md, "Swapping the dog".
+// Section 4 keeps Ningzhi's rules (4 bites, 3 tugs, 2 throws, the same
+// completion callbacks) and adds the daily sequence around them:
+//   home: both snack bags -> Start -> today's bag lifted -> hand teases the
+//   dog -> tap 4 times to feed  =>  park: both toys held up -> Start ->
+//   today's toy raised -> tug / fetch  =>  "Today's puppy tasks are done".
+// See PHASER_INTEGRATION.md, "Swapping the dog".
 (() => {
   const ACTIVE = {
     game: null,
@@ -26,7 +30,9 @@
   const PHASER_SRC = "vendor/phaser-3.90.0.min.js";
   const DOG_DIR = "assets/puppy/";
   const PROP_DIR = "assets/playroom/";
-  const PROP_FILES = ["carrot", "fish", "bowl", "rope", "disc", "heart", "sparkle"];
+  const PROP_FILES = ["carrot", "fish", "bowl", "rope", "disc", "heart", "sparkle", "hand"];
+  // hand.svg is 100 x 150; the held item sits at its pinch point (50, 22).
+  const HAND = { width: 100, height: 150, gripY: 22 };
   const FONT = '"Avenir Next", Inter, "Segoe UI", system-ui, sans-serif';
 
   // Set per mount: DPR = screen pixel density (max 2); TEX = how sharp the SVGs
@@ -141,6 +147,7 @@
       rope: { x: width * 0.36, y: playH * 0.95 },
       disc: { x: width * 0.82, y: playH * 0.95 },
       fetchLand: { x: width * 0.16, y: playH * 0.93 },
+      bag: { x: width * 0.85, y: playH * 0.79 },
       speech: { x: width * 0.76, y: playH * 0.52 },
       hintY: height - 142,
       dockY: height - 88,
@@ -181,7 +188,8 @@
   // Builds the dog from DOG_RIG and gives it a fixed set of actions:
   //   idle (always running): breathing, blinking, ear sway, tail wag
   //     (tail speed comes from the trial's E score, same formula as before)
-  //   play("pet" | "eat" | "tug" | "fetch" | "happy")
+  //   play("pet" | "eat" | "tug" | "fetch" | "happy" | "excited")
+  //   look(x) turns head and eyes toward x (look(null) resets)
   //   setRunning(true / false) while chasing the disc
   //   anchor("mouth" | "headTop") gives a point in scene coordinates
   // New art (frame-by-frame sheets or a skeleton) only has to provide the same
@@ -296,6 +304,13 @@
         tongue(600);
         wagFaster(1000);
       },
+      // Watching the food go round: two hops, ears up, fast wag.
+      excited() {
+        hop(12, 2, 170);
+        flapEars(14, 3);
+        tongue(1400);
+        wagFaster(1800, 4);
+      },
       happy() {
         hop(14, 2, 180);
         channel("head", { targets: head, angle: { from: -6, to: 12 }, duration: 160, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
@@ -308,6 +323,8 @@
     };
 
     let running = null;
+    const eyesBaseX = parts.eyes.x;
+    const happyEyesBaseX = parts.eyesHappy.x;
     return {
       dog,
       rig,
@@ -336,6 +353,19 @@
             onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }),
           scene.tweens.add({ targets: rig, y: -7, duration: 110, ease: "Quad.Out", yoyo: true, repeat: -1 }),
         ];
+      },
+      // Turn the head and eyes toward a point in the scene; look(null) resets.
+      look(x) {
+        if (x == null) {
+          head.angle = 0;
+          parts.eyes.x = eyesBaseX;
+          parts.eyesHappy.x = happyEyesBaseX;
+          return;
+        }
+        const dx = x - worldPoint(head, 0, 0).x;
+        head.angle = clamp(dx / 7, -14, 14);
+        parts.eyes.x = eyesBaseX + clamp(dx / 22, -5, 5);
+        parts.eyesHappy.x = happyEyesBaseX + clamp(dx / 22, -5, 5);
       },
       anchor(name) {
         const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;
@@ -512,14 +542,173 @@
     rug.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.66, layout.playH * 0.12);
     rug.fillStyle(palette.rugInner, 1);
     rug.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.54, layout.playH * 0.08);
+  }
 
-    // Food bags (both foods, as in the original room).
-    const carrotBag = createFoodBag(scene, width * 0.08, floorY + 2, "CARROT", { t: 1 }, 0xf2c472, "#8c5a2f", palette);
-    const fishBag = createFoodBag(scene, width * 0.22, floorY + 8, "FISH", { t: 0 }, 0x92b9da, "#38556f", palette);
-    carrotBag.setScale(0.9);
-    fishBag.setScale(0.82);
+  // Park for the play part: sky, hills, trees, grass, path, bench, flowers.
+  function drawPark(scene, width, height, layout) {
+    const horizon = layout.playH * 0.58;
+    const g = scene.add.graphics();
+    g.fillGradientStyle(0x9fd6ff, 0x9fd6ff, 0xe6f6ff, 0xe6f6ff, 1);
+    g.fillRect(0, 0, width, horizon + 4);
+    g.fillStyle(0xfff3c4, 0.9);
+    g.fillCircle(width * 0.84, layout.playH * 0.2, 26);
+    g.fillStyle(0xfff3c4, 0.3);
+    g.fillCircle(width * 0.84, layout.playH * 0.2, 40);
+    g.fillStyle(0xffffff, 0.92);
+    for (const [cx, cy, s] of [[0.2, 0.2, 1], [0.55, 0.13, 0.8], [0.62, 0.3, 0.6]]) {
+      g.fillEllipse(width * cx, layout.playH * cy, 70 * s, 22 * s);
+      g.fillEllipse(width * cx + 16 * s, layout.playH * cy - 8 * s, 44 * s, 22 * s);
+    }
+    // Far hills.
+    g.fillStyle(0xbfe6a6, 1);
+    g.fillEllipse(width * 0.2, horizon + 6, width * 0.9, 90);
+    g.fillStyle(0xaedd93, 1);
+    g.fillEllipse(width * 0.85, horizon + 10, width * 0.8, 74);
+    // Trees.
+    const tree = (x, y, s) => {
+      g.fillStyle(0x9a6a45, 1);
+      g.fillRoundedRect(x - 5 * s, y - 34 * s, 10 * s, 40 * s, 4 * s);
+      g.fillStyle(0x6fb766, 1);
+      g.fillCircle(x, y - 54 * s, 26 * s);
+      g.fillCircle(x - 20 * s, y - 40 * s, 19 * s);
+      g.fillCircle(x + 20 * s, y - 40 * s, 19 * s);
+      g.fillStyle(0x8fcd7c, 0.9);
+      g.fillCircle(x - 8 * s, y - 62 * s, 12 * s);
+    };
+    tree(width * 0.1, horizon + 6, 1.15);
+    tree(width * 0.3, horizon - 2, 0.75);
+    tree(width * 0.92, horizon + 8, 1.05);
+    // Grass.
+    g.fillGradientStyle(0xa9dc82, 0xa9dc82, 0x86c463, 0x86c463, 1);
+    g.fillRect(0, horizon, width, height - horizon);
+    // Path curving away.
+    g.fillStyle(0xf1dcb0, 1);
+    g.beginPath();
+    g.moveTo(width * 0.46, horizon);
+    g.lineTo(width * 0.56, horizon);
+    g.lineTo(width * 0.98, height);
+    g.lineTo(width * 0.62, height);
+    g.closePath();
+    g.fillPath();
+    // Bench.
+    const bx = width * 0.66;
+    const by = horizon + 18;
+    g.fillStyle(0x8a5d3c, 1);
+    g.fillRect(bx - 30, by - 18, 60, 6);
+    g.fillRect(bx - 30, by - 8, 60, 6);
+    g.fillRect(bx - 26, by - 2, 5, 14);
+    g.fillRect(bx + 21, by - 2, 5, 14);
+    // Bushes and flowers.
+    g.fillStyle(0x76bd66, 1);
+    for (const [x, s] of [[0.03, 1], [0.97, 0.9], [0.42, 0.6]]) {
+      g.fillCircle(width * x, horizon + 14, 18 * s);
+      g.fillCircle(width * x + 16 * s, horizon + 18, 14 * s);
+    }
+    const flowers = [[0.08, 0.72], [0.22, 0.9], [0.35, 0.68], [0.9, 0.7], [0.75, 0.98], [0.12, 1.0]];
+    for (const [fx, fy] of flowers) {
+      const x = width * fx;
+      const y = layout.playH * fy;
+      g.fillStyle(fx > 0.5 ? 0xffb3c7 : 0xfff1a8, 1);
+      for (let i = 0; i < 5; i += 1) g.fillCircle(x + Math.cos(i * 1.26) * 4, y + Math.sin(i * 1.26) * 4, 3);
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(x, y, 2);
+    }
+    // Soft shadow under the dog.
+    g.fillStyle(0x4f8a3d, 0.18);
+    g.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.5, layout.playH * 0.07);
+  }
 
-    return { carrotBag, fishBag };
+  // Runs draw(), returns everything it added so it can be shown or hidden.
+  function captureLayer(scene, draw) {
+    const before = new Set(scene.children.list);
+    draw();
+    const objects = scene.children.list.filter((object) => !before.has(object));
+    return {
+      objects,
+      setVisible(visible) {
+        objects.forEach((object) => object.setVisible(visible));
+      },
+    };
+  }
+
+  // A hand that can hold one item at its pinch point.
+  function createHand(scene, x, y, size = 0.72) {
+    const hand = scene.add.container(x, y);
+    const holder = scene.add.container(0, 0);
+    const picture = scene.add.image(0, 0, "prop:hand").setOrigin(0.5, HAND.gripY / HAND.height).setScale(size / TEX);
+    hand.add([holder, picture]);
+    hand.holder = holder;
+    hand.hold = (item, offsetY = -6) => {
+      holder.removeAll(true);
+      if (item) holder.add(item.setPosition(0, offsetY));
+      return hand;
+    };
+    return hand;
+  }
+
+  // Dimmed overlay with a title, a subtitle and a Start button. The two
+  // options are added on top by the caller. waitForStart() resolves on tap.
+  function createIntroCard(scene, width, layout, palette, title, subtitle) {
+    const depth = 50;
+    const shade = scene.add.rectangle(width / 2, layout.playH / 2, width, layout.playH, 0x3b2a1f, 0.42).setDepth(depth);
+    shade.setInteractive(); // blocks taps on the dog behind it
+    const titleText = text(scene, width / 2, layout.playH * 0.2, title, {
+      fontSize: "26px", fontStyle: "900", color: "#fffaf2",
+    }).setOrigin(0.5).setDepth(depth + 2);
+    const subText = text(scene, width / 2, layout.playH * 0.2 + 32, subtitle, {
+      fontSize: "15px", fontStyle: "700", color: "#fff1df", align: "center", wordWrap: { width: width - 60 },
+    }).setOrigin(0.5).setDepth(depth + 2);
+
+    const bw = 168;
+    const bh = 52;
+    const button = scene.add.container(width / 2, layout.playH * 0.86).setDepth(depth + 3);
+    const bg = scene.add.graphics();
+    bg.fillStyle(0x6b4a2b, 0.25);
+    bg.fillRoundedRect(-bw / 2, -bh / 2 + 4, bw, bh, bh / 2);
+    bg.fillStyle(0xf08a4b, 1);
+    bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+    bg.fillStyle(0xffffff, 0.22);
+    bg.fillRoundedRect(-bw / 2 + 8, -bh / 2 + 5, bw - 16, 14, 7);
+    button.add([bg, text(scene, 0, 0, "Start", { fontSize: "19px", fontStyle: "900", color: "#fffaf2" }).setOrigin(0.5)]);
+    button.setSize(bw, bh);
+    // Container hit areas start at the top-left corner (see the tray fix).
+    button.setInteractive(new (getPhaser()).Geom.Rectangle(0, 0, bw, bh), (area, px, py) => area.contains(px, py));
+    const pulse = scene.tweens.add({ targets: button, scale: 1.06, duration: 650, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+
+    return {
+      depth,
+      waitForStart() {
+        return new Promise((resolve) => {
+          button.once("pointerdown", () => {
+            pulse.stop();
+            button.disableInteractive();
+            scene.tweens.add({ targets: button, alpha: 0, scale: 0.9, duration: 200, onComplete: () => button.destroy() });
+            resolve();
+          });
+        });
+      },
+      setSubtitle(message) {
+        subText.setText(message);
+        subText.setScale(0.8);
+        scene.tweens.add({ targets: subText, scale: 1, duration: 220, ease: "Back.Out" });
+      },
+      close() {
+        return new Promise((resolve) => {
+          scene.tweens.add({
+            targets: [shade, titleText, subText],
+            alpha: 0,
+            duration: 320,
+            onComplete: () => {
+              shade.destroy();
+              titleText.destroy();
+              subText.destroy();
+              if (button.active) button.destroy();
+              resolve();
+            },
+          });
+        });
+      },
+    };
   }
 
   function createBowl(scene, x, y, palette) {
@@ -533,36 +722,6 @@
     piece.add(art(scene, 0, 0, trial?.t === 1 ? "prop:carrot" : "prop:fish", 0.5));
     piece.setScale(scale);
     return piece;
-  }
-
-  function createFoodTray(scene, trial, x, y, palette) {
-    const tray = scene.add.container(x, y);
-    const base = scene.add.graphics();
-    base.fillStyle(0x6b4a2b, 0.14);
-    base.fillEllipse(0, 24, 92, 14);
-    base.fillStyle(palette.wood, 1);
-    base.fillRoundedRect(-44, -18, 88, 40, 14);
-    base.fillStyle(0xe0ad7a, 1);
-    base.fillRoundedRect(-38, -13, 76, 30, 10);
-    base.lineStyle(2, palette.woodDark, 0.35);
-    base.strokeRoundedRect(-44, -18, 88, 40, 14);
-    const bites = [
-      createFoodPiece(scene, trial, -26, 1, palette, 0.85),
-      createFoodPiece(scene, trial, -9, -2, palette, 0.85),
-      createFoodPiece(scene, trial, 9, 2, palette, 0.85),
-      createFoodPiece(scene, trial, 26, -1, palette, 0.85),
-    ];
-    const label = text(scene, x, y + 36, trial?.t === 1 ? "Carrot bites" : "Fish bites", {
-      fontSize: "12px",
-      color: colorHex(palette.text),
-    }).setOrigin(0.5);
-    tray.add([base, ...bites]);
-    // Phaser measures a container's hit area from its top-left corner
-    // (local point + width/2, height/2), so the rectangle starts at 0,0.
-    // A centred rectangle here would only cover the left half of the tray.
-    tray.setSize(104, 72);
-    tray.setInteractive(new (getPhaser()).Geom.Rectangle(0, 0, 104, 72), (area, px, py) => area.contains(px, py));
-    return { tray, label, bites };
   }
 
   function createRopeToy(scene, x, y, palette) {
@@ -632,7 +791,7 @@
 
     const hintY = height - 142;
     const bubble = drawRoundedPanel(scene, 14, hintY, width - 28, 48, 18, palette.bubble, 0.97, palette.bubbleBorder, 2);
-    const hint = text(scene, width / 2, hintY + 24, "Pet the dog, then tap the snack tray to feed bite by bite.", {
+    const hint = text(scene, width / 2, hintY + 24, "", {
       fontSize: `${Math.round(clamp(width * 0.034, 12, 15))}px`,
       color: colorHex(palette.text),
       align: "center",
@@ -661,21 +820,33 @@
     const divider = scene.add.rectangle(width * 0.5, dockY + 29, 2, 36, palette.bubbleBorder).setAlpha(0.8);
     const chipW = width * 0.36;
     const feedIconBg = drawRoundedPanel(scene, width * 0.11, dockY + 7, chipW, 44, 16, fedDone ? palette.idleChip : palette.activeChip, 1);
-    const feedIcon = art(scene, width * 0.11 + 30, dockY + 29, trial?.t === 1 ? "prop:carrot" : "prop:fish", 0.62);
+    const feedIcon = art(scene, width * 0.11 + 30, dockY + 29, trial?.t === 1 ? "prop:carrot" : "prop:fish", 0.62).setVisible(false);
     const feedLabel = text(scene, width * 0.11 + chipW * 0.62, dockY + 29, "FEED", { fontSize: "15px", fontStyle: fedDone ? "700" : "900", color: colorHex(palette.text) }).setOrigin(0.5);
 
     const playIconBg = drawRoundedPanel(scene, width * 0.53, dockY + 7, chipW, 44, 16, fedDone ? palette.activeChip : palette.idleChip, 1);
-    const playIcon = art(scene, width * 0.53 + 30, dockY + 29, activityIsTug ? "prop:rope" : "prop:disc", activityIsTug ? 0.36 : 0.48);
+    const playIcon = art(scene, width * 0.53 + 30, dockY + 29, activityIsTug ? "prop:rope" : "prop:disc", activityIsTug ? 0.36 : 0.48).setVisible(false);
     const playLabel = text(scene, width * 0.53 + chipW * 0.62, dockY + 29, "PLAY", { fontSize: "15px", fontStyle: fedDone ? "900" : "700", color: colorHex(palette.text) }).setOrigin(0.5);
 
-    const stepLabel = text(scene, width * 0.5, height - 15, "Feed first, then play to unlock Continue.", {
+    const stepLabel = text(scene, width * 0.5, height - 15, "Feed first, then play.", {
       fontSize: "12px",
       color: colorHex(palette.textSoft),
     }).setOrigin(0.5);
 
     return {
       dock, divider, feedIconBg, feedIcon, feedLabel, playIconBg, playIcon, playLabel, stepLabel,
+      // The icons stay hidden until today's pick has been shown.
+      revealFeed() { feedIcon.setVisible(true); },
+      revealPlay() { playIcon.setVisible(true); },
       setMode(mode = "feed") {
+        if (mode === "feedIntro" || mode === "playIntro") {
+          const isFeed = mode === "feedIntro";
+          feedIconBg.setAlpha(isFeed ? 1 : 0.55);
+          playIconBg.setAlpha(isFeed ? 0.75 : 1);
+          feedLabel.setStyle({ fontStyle: isFeed ? "900" : "700" });
+          playLabel.setStyle({ fontStyle: isFeed ? "700" : "900" });
+          stepLabel.setText(isFeed ? "Tap Start to see today's snack." : "Tap Start to see today's game.");
+          return;
+        }
         const feedActive = mode === "feed";
         const playActive = mode === "play";
         const done = mode === "done";
@@ -683,8 +854,8 @@
         playIconBg.setAlpha(playActive || done ? 1 : 0.75);
         feedLabel.setStyle({ fontStyle: feedActive ? "900" : "700" });
         playLabel.setStyle({ fontStyle: playActive || done ? "900" : "700" });
-        if (done) stepLabel.setText("The dog is happy. Tap Continue below.");
-        else stepLabel.setText(feedActive ? "Tap the snack tray to feed one bite at a time." : (activityIsTug ? "Pull the rope three times." : "Throw the disc twice."));
+        if (done) stepLabel.setText("Today's puppy tasks are done.");
+        else stepLabel.setText(feedActive ? "Tap to feed one bite at a time." : (activityIsTug ? "Pull the rope three times." : "Throw the disc twice."));
       },
     };
   }
@@ -697,33 +868,10 @@
     burstHearts(scene, top.x, top.y - 4, palette, hearts);
   }
 
-  function animateBite(scene, fromX, fromY, toX, toY, trial, palette, onComplete) {
-    const bite = createFoodPiece(scene, trial, fromX, fromY, palette, 0.9);
-    bite.setScale(0.9);
-    const lift = Math.min(fromY, toY) - 46;
-    scene.tweens.add({
-      targets: bite,
-      x: toX,
-      scale: 0.32,
-      angle: -160,
-      duration: 460,
-      ease: "Sine.InOut",
-      onUpdate: (tween) => {
-        const t = tween.progress;
-        bite.y = ((1 - t) * (1 - t) * fromY) + (2 * (1 - t) * t * lift) + (t * t * toY);
-      },
-      onComplete: () => {
-        sparkleBurst(scene, toX, toY, palette, 3);
-        bite.destroy();
-        onComplete?.();
-      },
-    });
-  }
-
   // ---------------------------------------------------------------------------
-  // 4. Game rules. Logic unchanged from the original: same flags, counts, busy
-  //    guards, hint texts and completion callbacks. Only positions and the
-  //    drawing calls point at the new look.
+  // 4. Game rules and the daily sequence. Counts, flags, busy guards and the
+  //    completion callbacks are the original ones; the reveal steps, the hand
+  //    and the park are added around them.
   // ---------------------------------------------------------------------------
   function createScene(detail, width, height, palette) {
     const Phaser = getPhaser();
@@ -740,6 +888,9 @@
 
         const trial = detail.trial || { t: 0, a: 0, e: 6 };
         const activityIsTug = trial.a === 1;
+        const foodName = trial.t === 1 ? "Carrot" : "Fish";
+        const foodKey = trial.t === 1 ? "prop:carrot" : "prop:fish";
+        const gameName = activityIsTug ? "Tug rope" : "Flying disc";
         const flags = {
           fed: Boolean(document.querySelector("#food-token")?.disabled),
           played: Boolean(document.querySelector("#activity-token")?.disabled),
@@ -751,49 +902,74 @@
           fetchCount: flags.played && !activityIsTug ? FETCH_REQUIRED : 0,
           busy: false,
         };
+        // Which step is on screen: feedIntro, tease, feed, moving, playIntro, play, done.
+        let phase = "feedIntro";
+        let toyRevealed = flags.played;
 
-        drawRoom(this, width, height, palette, layout);
+        const wait = (ms) => new Promise((resolve) => this.time.delayedCall(ms, resolve));
+        const tween = (config) => new Promise((resolve) => {
+          this.tweens.add({ ...config, onComplete: (...args) => { config.onComplete?.(...args); resolve(); } });
+        });
+
+        // Two backgrounds; only one is visible at a time.
+        const home = captureLayer(this, () => {
+          drawRoom(this, width, height, palette, layout);
+          createBowl(this, layout.bowl.x, layout.bowl.y, palette);
+        });
+        const park = captureLayer(this, () => drawPark(this, width, height, layout));
+        const showPlace = (place) => {
+          home.setVisible(place === "home");
+          park.setVisible(place === "park");
+        };
+
         const hud = createStatusHud(this, width, height, palette, detail);
-        const bowl = createBowl(this, layout.bowl.x, layout.bowl.y, palette);
-        const { tray, label: trayLabel, bites: trayBites } = createFoodTray(this, trial, layout.tray.x, layout.tray.y, palette);
         const dog = createPuppy(this, layout.dog.x, layout.dog.y, palette, trial.e, layout.dogScale);
         dog.dog.setScale(1.08);
         const ropeLine = this.add.graphics();
         const rope = createRopeToy(this, layout.rope.x, layout.rope.y, palette);
         const disc = createDisc(this, layout.disc.x, layout.disc.y, palette);
         const dock = createActionDock(this, width, height, palette, activityIsTug, flags.fed, trial);
-        dock.setMode(flags.fed ? (flags.played ? "done" : "play") : "feed");
-        const speech = createSpeechBubble(this, layout.speech.x, layout.speech.y, palette).setVisible(false);
+        const speech = createSpeechBubble(this, layout.speech.x, layout.speech.y, palette).setVisible(false).setDepth(30);
 
-        rope.setVisible(activityIsTug);
-        disc.setVisible(!activityIsTug);
+        rope.setVisible(false);
+        disc.setVisible(false);
         rope.disableInteractive();
         disc.disableInteractive();
 
+        // Today's food bag (placed after the reveal) and the feeding hand.
+        let foodBag = null;
+        const bagTop = { x: layout.bag.x, y: layout.bag.y - 44 };
+        const hand = createHand(this, bagTop.x, bagTop.y).setDepth(20).setVisible(false);
+
+        // Taps anywhere in the scene feed during the feeding step.
+        const feedZone = this.add.zone(width / 2, layout.playH / 2, width, layout.playH).setDepth(40);
+
         const dotColor = 0xe9763f;
-        const feedDots = Array.from({ length: FOOD_REQUIRED }, (_, index) => this.add.circle(tray.x - 21 + (index * 14), tray.y - 36, 5, dotColor, index < progress.fedPieces ? 1 : 0.25).setStrokeStyle(1.5, dotColor));
+        const feedDots = Array.from({ length: FOOD_REQUIRED }, (_, index) => this.add.circle(bagTop.x - 21 + (index * 14), bagTop.y - 8, 5, dotColor, index < progress.fedPieces ? 1 : 0.25).setStrokeStyle(1.5, dotColor).setVisible(false));
         const playTarget = activityIsTug ? TUG_REQUIRED : FETCH_REQUIRED;
         const playAnchor = activityIsTug ? rope : disc;
-        const playDots = Array.from({ length: playTarget }, (_, index) => this.add.circle(playAnchor.x - ((playTarget - 1) * 7) + (index * 14), playAnchor.y - 32, 5, dotColor, flags.played ? 1 : 0.25).setStrokeStyle(1.5, dotColor));
+        // The tug counter sits left of the rope so it does not cover the paws.
+        const playUiX = playAnchor.x + (activityIsTug ? -width * 0.17 : 0);
+        const playDots = Array.from({ length: playTarget }, (_, index) => this.add.circle(playUiX - ((playTarget - 1) * 7) + (index * 14), playAnchor.y - 32, 5, dotColor, flags.played ? 1 : 0.25).setStrokeStyle(1.5, dotColor).setVisible(false));
 
-        const foodCounter = text(this, tray.x, tray.y - 54, `Bites ${progress.fedPieces}/${FOOD_REQUIRED}`, {
+        const foodCounter = text(this, bagTop.x, bagTop.y - 26, `Bites ${progress.fedPieces}/${FOOD_REQUIRED}`, {
           fontSize: "12px",
           color: colorHex(palette.text),
-        }).setOrigin(0.5);
-        const playCounter = text(this, playAnchor.x, playAnchor.y - 50, `${activityIsTug ? "Tugs" : "Throws"} ${flags.played ? playTarget : 0}/${playTarget}`, {
+        }).setOrigin(0.5).setVisible(false);
+        const playCounter = text(this, playUiX, playAnchor.y - 50, `${activityIsTug ? "Tugs" : "Throws"} ${flags.played ? playTarget : 0}/${playTarget}`, {
           fontSize: "12px",
           color: colorHex(palette.text),
-        }).setOrigin(0.5);
+        }).setOrigin(0.5).setVisible(false);
+        const setFeedUiVisible = (visible) => [foodCounter, ...feedDots].forEach((item) => item.setVisible(visible));
+        const setPlayUiVisible = (visible) => [playCounter, ...playDots].forEach((item) => item.setVisible(visible));
 
-        const foodStart = { x: tray.x, y: tray.y - 8 };
         const ropeStart = { x: rope.x, y: rope.y };
         const discStart = { x: disc.x, y: disc.y };
-        const biteTarget = dog.anchor("mouth");
 
         // Tug: a short rope runs from the toy to the dog's mouth while playing.
         this.events.on("update", () => {
           ropeLine.clear();
-          if (!activityIsTug || !flags.fed || flags.played) return;
+          if (!activityIsTug || !toyRevealed || !flags.fed || flags.played) return;
           const mouth = dog.anchor("mouth");
           const endX = rope.x + 40;
           const endY = rope.y;
@@ -818,7 +994,6 @@
           playCounter.setText(`${activityIsTug ? "Tugs" : "Throws"} ${activityIsTug ? progress.tugCount : progress.fetchCount}/${playTarget}`);
           feedDots.forEach((dot, index) => dot.setAlpha(index < progress.fedPieces ? 1 : 0.25));
           playDots.forEach((dot, index) => dot.setAlpha(index < (activityIsTug ? progress.tugCount : progress.fetchCount) ? 1 : 0.25));
-          trayBites.forEach((bite, index) => bite.setVisible(index >= progress.fedPieces));
         };
 
         const showSpeech = (message) => {
@@ -837,12 +1012,229 @@
           });
         };
 
+        // ---- Feeding --------------------------------------------------------
+        // 1) Both bags are shown; after Start, today's bag is lifted and shaken,
+        //    the other one fades away, and today's bag moves to the side.
+        const runFeedIntro = async () => {
+          phase = "feedIntro";
+          showPlace("home");
+          dock.setMode("feedIntro");
+          hud.setHint("Tap Start to see today's snack.");
+          const card = createIntroCard(this, width, layout, palette, "Snack time", "Two snacks. One is picked for today.");
+          const bagY = layout.playH * 0.52;
+          const carrotBag = createFoodBag(this, width * 0.3, bagY, "CARROT", { t: 1 }, 0xf2c472, "#8c5a2f", palette).setScale(1.7).setDepth(card.depth + 1);
+          const fishBag = createFoodBag(this, width * 0.7, bagY, "FISH", { t: 0 }, 0x92b9da, "#38556f", palette).setScale(1.7).setDepth(card.depth + 1);
+          const chosen = trial.t === 1 ? carrotBag : fishBag;
+          const other = trial.t === 1 ? fishBag : carrotBag;
+
+          await card.waitForStart();
+          await wait(1500); // both options stay on screen for about 2 s
+          await tween({ targets: chosen, y: bagY - 44, scale: 1.9, duration: 320, ease: "Back.Out" });
+          await tween({ targets: chosen, angle: { from: -10, to: 10 }, duration: 120, yoyo: true, repeat: 3, ease: "Sine.InOut" });
+          chosen.setAngle(0);
+          card.setSubtitle(`Today: ${foodName}`);
+          dock.revealFeed();
+          await tween({ targets: other, alpha: 0, y: bagY + 24, scale: 1.4, duration: 420, ease: "Quad.In" });
+          other.destroy();
+          await wait(450);
+          card.close();
+          await tween({ targets: chosen, x: layout.bag.x, y: layout.bag.y, scale: 1.15, duration: 560, ease: "Cubic.InOut" });
+          chosen.setDepth(5);
+          foodBag = chosen;
+          setFeedUiVisible(true);
+          await runTease();
+        };
+
+        // 2) A hand takes a piece out of the bag and circles the dog's head;
+        //    the dog follows it with its head and hops twice.
+        const offerPoint = () => {
+          const mouth = dog.anchor("mouth");
+          return { x: mouth.x + 66, y: mouth.y + 8 };
+        };
+        const takePiece = () => hand.hold(art(this, 0, 0, foodKey, 0.85), -8);
+        const runTease = async () => {
+          phase = "tease";
+          hud.setHint(`Here comes the ${foodName.toLowerCase()}.`);
+          takePiece();
+          hand.setPosition(bagTop.x, bagTop.y + 16).setAlpha(0).setVisible(true);
+          await tween({ targets: hand, alpha: 1, y: bagTop.y - 30, duration: 360, ease: "Quad.Out" });
+          const mouth = dog.anchor("mouth");
+          const cx = layout.dog.x;
+          const cy = mouth.y - 34;
+          const r = Math.min(width * 0.27, 110);
+          await tween({ targets: hand, x: cx + r, y: cy, duration: 420, ease: "Sine.InOut", onUpdate: () => dog.look(hand.x) });
+          dog.play("excited");
+          const loop = { t: 0 };
+          await tween({
+            targets: loop,
+            t: 1,
+            duration: 2200,
+            ease: "Sine.InOut",
+            onUpdate: () => {
+              const angle = -loop.t * Math.PI * 2;
+              hand.setPosition(cx + r * Math.cos(angle), cy + r * 0.5 * Math.sin(angle));
+              dog.look(hand.x);
+              if (loop.t > 0.5 && !loop.second) {
+                loop.second = true;
+                dog.play("excited");
+              }
+            },
+          });
+          const offer = offerPoint();
+          await tween({ targets: hand, x: offer.x, y: offer.y, duration: 380, ease: "Sine.InOut", onUpdate: () => dog.look(hand.x) });
+          dog.look(null);
+          startFeeding();
+        };
+
+        // 3) The participant taps; each tap feeds one bite (4 in total).
+        const startFeeding = () => {
+          phase = "feed";
+          dock.setMode("feed");
+          hud.setHint("Tap to feed one bite at a time.");
+          feedZone.setInteractive();
+          this.tweens.add({ targets: hand, y: "-=6", duration: 700, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+        };
+
+        const completeFood = () => {
+          if (flags.fed) return;
+          flags.fed = true;
+          detail.onFoodComplete?.();
+          phase = "moving";
+          feedZone.disableInteractive();
+          animatePetReaction(this, dog, palette, "happy");
+          showSpeech("Crunch!");
+          hud.setHint("All bites done. Next: play time.");
+          dock.setMode("play");
+          dock.stepLabel.setText("Next: play time in the park.");
+          dock.feedIconBg.setAlpha(0.55);
+          refreshProgress();
+          this.tweens.killTweensOf(hand);
+          this.tweens.add({ targets: hand, alpha: 0, y: hand.y + 40, duration: 400, onComplete: () => hand.setVisible(false) });
+          this.time.delayedCall(1800, goToPark);
+        };
+
+        // Taps made while a bite is still on its way are remembered (never more
+        // than the bites left) and fed right after, so quick tapping works.
+        let queuedBites = 0;
+        const feedOneBite = () => {
+          if (flags.fed || phase !== "feed") return;
+          if (progress.busy) {
+            const left = FOOD_REQUIRED - progress.fedPieces - 1;
+            if (queuedBites < left) queuedBites += 1;
+            return;
+          }
+          progress.busy = true;
+          hud.setHint("Feeding one bite...");
+          showSpeech(progress.fedPieces === 0 ? "Nom!" : progress.fedPieces === FOOD_REQUIRED - 1 ? "Last bite!" : "More please!");
+          this.tweens.killTweensOf(hand);
+          const mouth = dog.anchor("mouth");
+          this.tweens.add({
+            targets: hand,
+            x: mouth.x + 14,
+            y: mouth.y + 10,
+            duration: 220,
+            ease: "Quad.In",
+            onComplete: () => {
+              hand.holder.removeAll(true);
+              sparkleBurst(this, mouth.x, mouth.y, palette, 3);
+              progress.fedPieces += 1;
+              dog.tongue.setVisible(true);
+              this.time.delayedCall(240, () => dog.tongue.setVisible(false));
+              animatePetReaction(this, dog, palette, "eat");
+              refreshProgress();
+              if (progress.fedPieces >= FOOD_REQUIRED) {
+                progress.busy = false;
+                queuedBites = 0;
+                completeFood();
+                return;
+              }
+              hud.setHint(`Nice. Feed ${FOOD_REQUIRED - progress.fedPieces} more bite${FOOD_REQUIRED - progress.fedPieces === 1 ? "" : "s"}.`);
+              // Back to the bag for the next piece, then offer it again.
+              this.tweens.chain({
+                targets: hand,
+                tweens: [
+                  { x: bagTop.x, y: bagTop.y - 4, duration: 240, ease: "Sine.InOut" },
+                  { y: bagTop.y + 6, duration: 90, yoyo: true, onYoyo: takePiece },
+                  { x: offerPoint().x, y: offerPoint().y, duration: 240, ease: "Sine.Out" },
+                ],
+                onComplete: () => {
+                  progress.busy = false;
+                  if (queuedBites > 0) {
+                    queuedBites -= 1;
+                    feedOneBite();
+                  } else {
+                    this.tweens.add({ targets: hand, y: "-=6", duration: 700, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+                  }
+                },
+              });
+            },
+          });
+        };
+        feedZone.on("pointerdown", feedOneBite);
+
+        // ---- Move to the park -----------------------------------------------
+        const goToPark = () => {
+          this.cameras.main.fadeOut(320, 255, 248, 238);
+          this.cameras.main.once("camerafadeoutcomplete", () => {
+            showPlace("park");
+            foodBag?.setVisible(false);
+            setFeedUiVisible(false);
+            dog.dog.x = layout.dog.x;
+            this.cameras.main.fadeIn(320, 255, 248, 238);
+            runPlayIntro();
+          });
+        };
+
+        // ---- Play -----------------------------------------------------------
+        // Two hands hold up the two toys; after Start, today's toy is raised
+        // and shaken, the other one goes away, then the game starts.
+        const runPlayIntro = async () => {
+          phase = "playIntro";
+          dock.setMode("playIntro");
+          hud.setHint("Tap Start to see today's game.");
+          const card = createIntroCard(this, width, layout, palette, "Play time", "Two games. One is picked for today.");
+          const handY = layout.playH * 0.6;
+          const discHand = createHand(this, width * 0.3, layout.playH + 120, 0.8).setDepth(card.depth + 1)
+            .hold(art(this, 0, 0, "prop:disc", 0.95), -24);
+          const ropeHand = createHand(this, width * 0.7, layout.playH + 120, 0.8).setDepth(card.depth + 1)
+            .hold(art(this, 0, 0, "prop:rope", 0.72).setAngle(-12), -14);
+          this.tweens.add({ targets: [discHand, ropeHand], y: handY, duration: 520, ease: "Back.Out" });
+          const chosen = activityIsTug ? ropeHand : discHand;
+          const other = activityIsTug ? discHand : ropeHand;
+
+          await card.waitForStart();
+          await wait(1500);
+          await tween({ targets: chosen, y: handY - 48, duration: 320, ease: "Back.Out" });
+          await tween({ targets: chosen, angle: { from: -10, to: 10 }, duration: 120, yoyo: true, repeat: 3, ease: "Sine.InOut" });
+          chosen.setAngle(0);
+          card.setSubtitle(`Today: ${gameName}`);
+          dock.revealPlay();
+          await tween({ targets: other, y: layout.playH + 140, alpha: 0, duration: 440, ease: "Quad.In" });
+          other.destroy();
+          await wait(450);
+          card.close();
+          // The hand brings the toy to its spot and leaves it there.
+          const spot = activityIsTug ? ropeStart : discStart;
+          const heldOffset = activityIsTug ? -14 : -24;
+          chosen.setDepth(20);
+          await tween({ targets: chosen, x: spot.x, y: spot.y - heldOffset, duration: 560, ease: "Cubic.InOut" });
+          chosen.holder.setVisible(false);
+          const toy = activityIsTug ? rope : disc;
+          toy.setVisible(true).setAlpha(1);
+          await tween({ targets: chosen, y: layout.playH + 160, alpha: 0, duration: 420, ease: "Quad.In" });
+          chosen.destroy();
+          toyRevealed = true;
+          phase = "play";
+          setPlayUiVisible(true);
+          unlockActivity();
+          refreshProgress();
+        };
+
         const unlockActivity = () => {
           dock.setMode("play");
-          tray.disableInteractive();
-          trayLabel.setAlpha(0.55);
           dock.feedIconBg.setAlpha(0.55);
           dock.playIconBg.setAlpha(1);
+          this.tweens.add({ targets: activityIsTug ? rope : disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
           if (activityIsTug) {
             rope.setInteractive({ cursor: "grab" });
             this.input.setDraggable(rope);
@@ -853,17 +1245,18 @@
           }
         };
 
-        const completeFood = () => {
-          if (flags.fed) return;
-          flags.fed = true;
-          detail.onFoodComplete?.();
-          animatePetReaction(this, dog, palette, "happy");
-          sparkleBurst(this, bowl.x, bowl.y - 10, palette, 4);
-          showSpeech("Crunch! More play?");
-          unlockActivity();
-          this.tweens.add({ targets: tray, y: "-=5", duration: 1500, yoyo: true, repeat: -1, ease: "Sine.InOut" });
-          this.tweens.add({ targets: activityIsTug ? rope : disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
-          refreshProgress();
+        const showDone = () => {
+          phase = "done";
+          dock.setMode("done");
+          hud.setHint("Today's puppy tasks are done. Tap Continue below.");
+          const y = layout.playH * 0.3;
+          const banner = this.add.container(width / 2, y).setDepth(30);
+          const label = text(this, 0, 0, "Today's puppy tasks are done", { fontSize: "16px", fontStyle: "900", color: colorHex(palette.text) }).setOrigin(0.5);
+          const w = label.width + 36;
+          const bg = drawRoundedPanel(this, -w / 2, -22, w, 44, 22, palette.bubble, 0.97, palette.bubbleBorder, 2);
+          banner.add([bg, label]);
+          banner.setScale(0.8).setAlpha(0);
+          this.tweens.add({ targets: banner, scale: 1, alpha: 1, duration: 320, ease: "Back.Out" });
         };
 
         const completePlay = () => {
@@ -873,48 +1266,10 @@
           animatePetReaction(this, dog, palette, "happy");
           const top = dog.anchor("headTop");
           burstHearts(this, top.x, top.y - 14, palette, 6);
-          dock.setMode("done");
-          hud.setHint("The dog looks happy. Use Continue below when ready.");
           showSpeech("Best game ever!");
           refreshProgress();
-        };
-
-        // Taps made while a bite is still flying are remembered (never more
-        // than the bites left) and fed right after, so quick tapping on a
-        // phone does not feel stuck. Counts and completion are unchanged.
-        let queuedBites = 0;
-        const feedOneBite = () => {
-          if (flags.fed) return;
-          if (progress.busy) {
-            const left = FOOD_REQUIRED - progress.fedPieces - 1;
-            if (queuedBites < left) queuedBites += 1;
-            return;
-          }
-          progress.busy = true;
-          dock.setMode("feed");
-          hud.setHint("Feeding one bite...");
-          const bitePiece = trayBites[Math.min(progress.fedPieces, trayBites.length - 1)];
-          const biteMatrix = bitePiece?.getWorldTransformMatrix?.();
-          if (bitePiece) bitePiece.setVisible(false);
-          showSpeech(progress.fedPieces === 0 ? "Nom!" : progress.fedPieces === FOOD_REQUIRED - 1 ? "Last bite!" : "More please!");
-          animateBite(this, biteMatrix?.tx ?? foodStart.x, biteMatrix?.ty ?? foodStart.y, biteTarget.x, biteTarget.y, trial, palette, () => {
-            progress.fedPieces += 1;
-            dog.tongue.setVisible(true);
-            this.time.delayedCall(240, () => dog.tongue.setVisible(false));
-            animatePetReaction(this, dog, palette, "eat");
-            refreshProgress();
-            progress.busy = false;
-            if (progress.fedPieces >= FOOD_REQUIRED) {
-              queuedBites = 0;
-              completeFood();
-            } else {
-              hud.setHint(`Nice. Feed ${FOOD_REQUIRED - progress.fedPieces} more bite${FOOD_REQUIRED - progress.fedPieces === 1 ? "" : "s"}.`);
-              if (queuedBites > 0) {
-                queuedBites -= 1;
-                this.time.delayedCall(120, feedOneBite);
-              }
-            }
-          });
+          rope.disableInteractive();
+          this.time.delayedCall(700, showDone);
         };
 
         const throwDisc = () => {
@@ -934,8 +1289,8 @@
             angle: 720,
             duration: 620,
             ease: "Sine.Out",
-            onUpdate: (tween) => {
-              const t = tween.progress;
+            onUpdate: (tw) => {
+              const t = tw.progress;
               disc.y = ((1 - t) * (1 - t) * discStart.y) + (2 * (1 - t) * t * arcTop) + (t * t * land.y);
             },
             onComplete: () => {
@@ -984,25 +1339,18 @@
           });
         };
 
-        tray.on("pointerdown", feedOneBite);
         dog.petZone.on("pointerdown", () => {
+          if (phase !== "play" && phase !== "done") return;
           progress.petCount += 1;
           animatePetReaction(this, dog, palette, "pet");
           showSpeech(progress.petCount % 3 === 0 ? "Belly rub?" : progress.petCount % 2 === 0 ? "Happy wag!" : "Woof!");
-          if (!flags.fed) {
-            dock.setMode("feed");
-            hud.setHint("Cute. Now tap the snack tray to feed bite by bite.");
-          }
         });
 
         if (activityIsTug) {
-          rope.setAlpha(flags.fed ? 1 : 0.45);
-          if (flags.fed && !flags.played) {
-            rope.setInteractive({ cursor: "grab" });
-          }
-          this.input.setDraggable(rope);
           this.input.on("dragstart", (pointer, gameObject) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
+            this.tweens.killTweensOf(rope);
+            rope.y = ropeStart.y;
             rope.setScale(1.05);
           });
           this.input.on("drag", (pointer, gameObject, dragX) => {
@@ -1029,40 +1377,27 @@
             }
           });
         } else {
-          disc.setAlpha(flags.fed ? 1 : 0.45);
           disc.on("pointerdown", throwDisc);
         }
 
-        if (flags.fed) {
-          dock.setMode("play");
-          tray.disableInteractive();
-          tray.setAlpha(0.55);
-          trayLabel.setAlpha(0.55);
-          dock.feedIconBg.setAlpha(0.55);
-          dock.playIconBg.setAlpha(1);
-          if (activityIsTug) {
-            rope.setAlpha(1);
-          } else {
-            disc.setAlpha(1);
-            if (!flags.played) disc.setInteractive({ cursor: "pointer" });
-          }
-        }
-
-        if (flags.played) {
-          dock.setMode("done");
-          hud.setHint("The dog looks happy. Use Continue below when ready.");
-          tray.disableInteractive();
-          rope.disableInteractive();
-          disc.disableInteractive();
-          tray.setAlpha(0.55);
-          trayLabel.setAlpha(0.55);
-          dock.feedIconBg.setAlpha(0.55);
-          dock.playIconBg.setAlpha(0.55);
-        } else if (flags.fed) {
-          unlockActivity();
-        }
-
+        // ---- Where to start (coming back to the page keeps finished steps) --
         refreshProgress();
+        if (flags.played) {
+          showPlace("park");
+          dock.revealFeed();
+          dock.revealPlay();
+          dock.feedIconBg.setAlpha(0.55);
+          (activityIsTug ? rope : disc).setVisible(true);
+          setPlayUiVisible(true);
+          showDone();
+        } else if (flags.fed) {
+          showPlace("park");
+          dock.revealFeed();
+          dock.feedIconBg.setAlpha(0.55);
+          runPlayIntro();
+        } else {
+          runFeedIntro();
+        }
       }
     };
   }
