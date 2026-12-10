@@ -557,8 +557,11 @@
       color: colorHex(palette.text),
     }).setOrigin(0.5);
     tray.add([base, ...bites]);
-    tray.setSize(96, 60);
-    tray.setInteractive(new (getPhaser()).Geom.Rectangle(-48, -30, 96, 64), (area, px, py) => area.contains(px, py));
+    // Phaser measures a container's hit area from its top-left corner
+    // (local point + width/2, height/2), so the rectangle starts at 0,0.
+    // A centred rectangle here would only cover the left half of the tray.
+    tray.setSize(104, 72);
+    tray.setInteractive(new (getPhaser()).Geom.Rectangle(0, 0, 104, 72), (area, px, py) => area.contains(px, py));
     return { tray, label, bites };
   }
 
