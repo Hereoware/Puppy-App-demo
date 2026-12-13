@@ -246,7 +246,7 @@
     const faceGlow = scene.add.ellipse(6, -8, 44, 34, palette.dogFurLight, 0.48);
     const muzzle = scene.add.ellipse(16, 20, 52, 34, palette.dogFurLight);
     const nose = scene.add.ellipse(24, 12, 16, 10, palette.nose);
-    const mouthLine = scene.add.arc(18, 24, 12, 10, 14, 162, false, palette.nose).setLineWidth(2, palette.nose);
+    const mouthLine = scene.add.arc(18, 24, 12, 15, 165, false).setStrokeStyle(2, palette.nose).setClosePath(false);
     const tongue = scene.add.ellipse(16, 32, 12, 16, palette.tongue).setVisible(false);
     const eyeLeft = scene.add.circle(-8, -4, 4.5, palette.eye);
     const eyeRight = scene.add.circle(20, -2, 4.5, palette.eye);
@@ -874,6 +874,12 @@
         }
 
         refreshProgress();
+        const mount = detail.mount;
+        if (mount?.isConnected) {
+          mount.dataset.phaserPending = "false";
+          mount.classList.add("is-phaser-ready");
+          mount.closest(".activity-screen")?.classList.add("has-phaser-scene");
+        }
       }
     };
   }
@@ -906,9 +912,6 @@
       },
     });
 
-    mount.dataset.phaserPending = "false";
-    mount.classList.add("is-phaser-ready");
-    mount.closest(".activity-screen")?.classList.add("has-phaser-scene");
     ACTIVE.game = game;
     ACTIVE.mount = mount;
     window.__puppyPendingPhaserDetail = null;

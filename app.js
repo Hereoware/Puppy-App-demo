@@ -680,7 +680,6 @@ let phaserMountTimer = null;
 function requestPhaserMount(detail, attempt = 0) {
   if (!detail) return;
   window.__puppyPendingPhaserDetail = detail;
-  detail.mount?.closest(".activity-screen")?.classList.toggle("has-phaser-scene", Boolean(window.Phaser));
   if (window.PuppyPhaserBridge?.start?.(detail)) return;
   window.dispatchEvent(new CustomEvent("puppy:phaser-mount", { detail }));
   if (attempt >= 20) return;
