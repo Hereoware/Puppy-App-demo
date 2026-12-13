@@ -43,15 +43,24 @@
   // ---------------------------------------------------------------------------
   // 2. THE DOG
   //
-  // Every layer is a full-size picture with the same canvas size (240 x 260),
-  // so the layers line up when stacked. To swap in new art, keep the same file
-  // names (or edit this list), and update pivots and anchors to match.
-  //   pivot  = the point (in canvas pixels) the layer turns around
-  //   inHead = the layer moves with the head (tilts, chews, tug pulls)
-  //   hidden = starts hidden (shown by actions: tongue, happy eyes)
+  // Every layer is a full-size picture with the same canvas, so the layers
+  // line up when stacked. All numbers below (pivots, anchors, feet, neck) are
+  // in rig units: 240 x 260. Drawn art can be bigger: set artScale to how many
+  // pixels one rig unit is (PNG at 960 x 1040 => artScale 4).
+  // To swap in new art: put the files in assets/puppy/, edit the file names,
+  // then move pivots and anchors to match. Open the playroom with ?rig=1 in
+  // the address to see every pivot (red) and anchor (blue) on the dog.
+  //   pivot    = the point the layer turns around
+  //   inHead   = the layer moves with the head (tilts, chews, tug pulls)
+  //   hidden   = starts hidden (shown by actions)
+  //   file: null = not drawn yet; the dog works without it
+  // Expressions: only one layer of each group shows at a time.
+  //   eyes:  eyes (normal), eyesHappy (^ ^), eyesWide (excited), eyesClosed (blink)
+  //   mouth: none (the mouth drawn on the face), mouthOpen, mouthChew
   // ---------------------------------------------------------------------------
   const DOG_RIG = {
     size: { width: 240, height: 260 },
+    artScale: 1, // the current SVGs are drawn at 240 x 260
     feet: { x: 120, y: 250 }, // stands on the floor here
     neck: { x: 120, y: 150 }, // the head turns around here
     layers: [
@@ -60,11 +69,15 @@
       { key: "legLeft", file: "leg-left.svg", pivot: [94, 180] },
       { key: "legRight", file: "leg-right.svg", pivot: [146, 180] },
       { key: "face", file: "head.svg", inHead: true },
+      { key: "mouthOpen", file: null, inHead: true, hidden: true },
+      { key: "mouthChew", file: null, inHead: true, hidden: true },
       { key: "tongue", file: "tongue.svg", inHead: true, hidden: true },
       { key: "earLeft", file: "ear-left.svg", inHead: true, pivot: [84, 50] },
       { key: "earRight", file: "ear-right.svg", inHead: true, pivot: [156, 50] },
       { key: "eyes", file: "eyes.svg", inHead: true, pivot: [120, 92] },
       { key: "eyesHappy", file: "eyes-happy.svg", inHead: true, hidden: true },
+      { key: "eyesWide", file: null, inHead: true, hidden: true },
+      { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
@@ -172,7 +185,9 @@
   function preloadArt(scene) {
     const Phaser = getPhaser();
     for (const layer of DOG_RIG.layers) {
-      scene.load.svg(`dog:${layer.key}`, `${DOG_DIR}${layer.file}`, { scale: TEX });
+      if (!layer.file) continue;
+      if (/\.svg$/i.test(layer.file)) scene.load.svg(`dog:${layer.key}`, `${DOG_DIR}${layer.file}`, { scale: TEX * DOG_RIG.artScale });
+      else scene.load.image(`dog:${layer.key}`, `${DOG_DIR}${layer.file}`);
     }
     for (const name of PROP_FILES) {
       scene.load.svg(`prop:${name}`, `${PROP_DIR}${name}.svg`, { scale: TEX });
@@ -203,12 +218,17 @@
 
     rig.add(scene.add.ellipse(0, 2, 196, 26, 0x6b4a2b, 0.16));
     for (const layer of DOG_RIG.layers) {
+      // Layers not drawn yet (or that failed to load) are skipped.
+      if (!layer.file || !scene.textures.exists(`dog:${layer.key}`)) continue;
       const [px, py] = layer.pivot || [size.width / 2, size.height / 2];
       const base = layer.inHead ? neck : feet;
+      // SVGs are rasterised at TEX x artScale; PNGs come at artScale.
+      const pictureScale = /\.svg$/i.test(layer.file) ? 1 / (TEX * DOG_RIG.artScale) : 1 / DOG_RIG.artScale;
       const image = scene.add.image(px - base.x, py - base.y, `dog:${layer.key}`)
         .setOrigin(px / size.width, py / size.height)
-        .setScale(1 / TEX)
+        .setScale(pictureScale)
         .setVisible(!layer.hidden);
+      image.baseScale = pictureScale;
       if (layer.inHead && !head.parentContainer) rig.add(head);
       (layer.inHead ? head : rig).add(image);
       parts[layer.key] = image;
@@ -220,8 +240,32 @@
     rig.add(petZone);
     dog.add(rig);
 
-    const k = 1 / TEX;
     const restHeadY = head.y;
+
+    // Expression groups: only one picture per group is visible.
+    const EYES = ["eyes", "eyesHappy", "eyesWide", "eyesClosed"].filter((key) => parts[key]);
+    const MOUTHS = ["mouthOpen", "mouthChew"].filter((key) => parts[key]);
+    const showOnly = (group, key) => group.forEach((name) => parts[name].setVisible(name === key));
+
+    // ?rig=1 in the address: show pivots (red), neck/feet (green), anchors (blue).
+    if (new URLSearchParams(window.location.search).has("rig")) {
+      const mark = (container, x, y, color, r = 4) => {
+        const g = scene.add.graphics();
+        g.lineStyle(2, color, 1);
+        g.strokeCircle(x, y, r);
+        g.lineBetween(x - r - 3, y, x + r + 3, y);
+        g.lineBetween(x, y - r - 3, x, y + r + 3);
+        container.add(g);
+      };
+      for (const layer of DOG_RIG.layers) {
+        if (!layer.pivot || !parts[layer.key]) continue;
+        const base = layer.inHead ? neck : feet;
+        mark(layer.inHead ? head : rig, layer.pivot[0] - base.x, layer.pivot[1] - base.y, 0xff3b30);
+      }
+      mark(rig, 0, 0, 0x22c55e, 6);
+      mark(rig, neck.x - feet.x, neck.y - feet.y, 0x22c55e, 6);
+      for (const [ax, ay] of Object.values(DOG_RIG.anchors)) mark(head, ax - neck.x, ay - neck.y, 0x3b82f6);
+    }
 
     // Idle loop.
     const tailTween = scene.tweens.add({
@@ -233,7 +277,16 @@
       repeat: -1,
     });
     scene.tweens.add({ targets: rig, scaleY: scale * 1.018, duration: 1400, ease: "Sine.InOut", yoyo: true, repeat: -1 });
-    scene.tweens.add({ targets: parts.eyes, scaleY: k * 0.12, hold: 90, duration: 110, yoyo: true, repeat: -1, repeatDelay: 2600 });
+    if (parts.eyesClosed) {
+      // Drawn blink: swap to closed eyes for a moment (only from normal eyes).
+      scene.time.addEvent({ delay: 2700, loop: true, callback: () => {
+        if (!parts.eyes.visible) return;
+        showOnly(EYES, "eyesClosed");
+        scene.time.delayedCall(120, () => { if (parts.eyesClosed.visible) showOnly(EYES, "eyes"); });
+      } });
+    } else {
+      scene.tweens.add({ targets: parts.eyes, scaleY: parts.eyes.baseScale * 0.12, hold: 90, duration: 110, yoyo: true, repeat: -1, repeatDelay: 2600 });
+    }
     scene.tweens.add({ targets: parts.earLeft, angle: { from: -3, to: 3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
     scene.tweens.add({ targets: parts.earRight, angle: { from: 3, to: -3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
 
@@ -257,12 +310,32 @@
     function hop(height, times, duration = 170) {
       channel("hop", { targets: rig, y: -height, duration, ease: "Quad.Out", yoyo: true, repeat: times - 1 }, resetHop);
     }
+    // Show an expression for a while, then go back to normal. Does nothing
+    // if that picture has not been drawn.
+    function setEyes(key, ms) {
+      if (!parts[key]) return;
+      showOnly(EYES, key);
+      later("face", ms, () => showOnly(EYES, "eyes"));
+    }
+    function setMouth(key, ms) {
+      if (!parts[key]) return;
+      showOnly(MOUTHS, key);
+      later("mouth", ms, () => showOnly(MOUTHS, null));
+    }
+    function chew(ms) {
+      if (!MOUTHS.length) return;
+      let flip = 0;
+      const timer = scene.time.addEvent({ delay: 110, repeat: Math.max(0, Math.floor(ms / 110) - 1), callback: () => {
+        flip += 1;
+        showOnly(MOUTHS, flip % 2 ? (parts.mouthChew ? "mouthChew" : null) : (parts.mouthOpen ? "mouthOpen" : null));
+      } });
+      later("mouth", ms, () => { timer.remove(false); showOnly(MOUTHS, null); });
+    }
     function happyFace(ms) {
-      parts.eyes.setVisible(false);
-      parts.eyesHappy.setVisible(true);
-      later("face", ms, () => { parts.eyes.setVisible(true); parts.eyesHappy.setVisible(false); });
+      setEyes("eyesHappy", ms);
     }
     function tongue(ms) {
+      if (!parts.tongue) return;
       parts.tongue.setVisible(true);
       later("tongue", ms, () => parts.tongue.setVisible(false));
     }
@@ -281,12 +354,14 @@
         hop(8, 1);
         flapEars(12, 2);
         happyFace(800);
+        setMouth("mouthOpen", 500);
         tongue(500);
         wagFaster(900);
       },
       eat() {
         channel("head", { targets: head, y: restHeadY + 5, angle: { from: 4, to: -6 }, duration: 110, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
         happyFace(520);
+        chew(520);
         wagFaster(600, 2.4);
       },
       tug() {
@@ -301,6 +376,7 @@
         channel("legs", { targets: parts.legRight, angle: -22, duration: 150, yoyo: true, repeat: 1 }, resetLegs);
         flapEars(16, 2);
         happyFace(700);
+        setMouth("mouthOpen", 600);
         tongue(600);
         wagFaster(1000);
       },
@@ -308,6 +384,8 @@
       excited() {
         hop(12, 2, 170);
         flapEars(14, 3);
+        setEyes("eyesWide", 1800);
+        setMouth("mouthOpen", 1400);
         tongue(1400);
         wagFaster(1800, 4);
       },
@@ -317,19 +395,19 @@
         channel("legs", { targets: parts.legLeft, angle: 26, duration: 150, yoyo: true, repeat: 2 }, resetLegs);
         flapEars(20, 3);
         happyFace(1300);
+        setMouth("mouthOpen", 1100);
         tongue(1100);
         wagFaster(1500, 4);
       },
     };
 
     let running = null;
-    const eyesBaseX = parts.eyes.x;
-    const happyEyesBaseX = parts.eyesHappy.x;
+    const eyeBaseX = Object.fromEntries(EYES.map((key) => [key, parts[key].x]));
     return {
       dog,
       rig,
       head,
-      tongue: parts.tongue,
+      tongue: parts.tongue || { setVisible() { return this; } }, // optional layer
       tail: parts.tail,
       earLeft: parts.earLeft,
       earRight: parts.earRight,
@@ -356,16 +434,9 @@
       },
       // Turn the head and eyes toward a point in the scene; look(null) resets.
       look(x) {
-        if (x == null) {
-          head.angle = 0;
-          parts.eyes.x = eyesBaseX;
-          parts.eyesHappy.x = happyEyesBaseX;
-          return;
-        }
-        const dx = x - worldPoint(head, 0, 0).x;
+        const dx = x == null ? 0 : x - worldPoint(head, 0, 0).x;
         head.angle = clamp(dx / 7, -14, 14);
-        parts.eyes.x = eyesBaseX + clamp(dx / 22, -5, 5);
-        parts.eyesHappy.x = happyEyesBaseX + clamp(dx / 22, -5, 5);
+        EYES.forEach((key) => { parts[key].x = eyeBaseX[key] + clamp(dx / 22, -5, 5); });
       },
       anchor(name) {
         const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;
