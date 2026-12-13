@@ -72,16 +72,16 @@
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
       { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [69, 58] },
-      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [171, 58] },
-      { key: "eyes", file: "eyes.png", inHead: true, pivot: [120, 78] },
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [69.5, 69.8] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [170.5, 69.8] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [120, 89.2] },
       { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [120, 131], headTop: [120, 34] },
+    anchors: { mouth: [120, 133.7], headTop: [120, 45.8] },
   };
 
   function getPhaser() {
@@ -267,7 +267,11 @@
       for (const [ax, ay] of Object.values(DOG_RIG.anchors)) mark(head, ax - neck.x, ay - neck.y, 0x3b82f6);
     }
 
-    // Idle loop.
+    // Motion. Actions only change the numbers in `pose`; every frame they are
+    // added together (with breathing, ear follow-through and easing toward
+    // where the dog is looking), so reactions blend instead of snapping.
+    // The tail wag keeps its own tween: its speed comes from the trial's
+    // E score, same formula as before.
     const tailTween = scene.tweens.add({
       targets: parts.tail,
       angle: { from: -14, to: 18 },
@@ -276,39 +280,137 @@
       yoyo: true,
       repeat: -1,
     });
-    scene.tweens.add({ targets: rig, scaleY: scale * 1.018, duration: 1400, ease: "Sine.InOut", yoyo: true, repeat: -1 });
-    if (parts.eyesClosed) {
-      // Drawn blink: swap to closed eyes for a moment (only from normal eyes).
-      scene.time.addEvent({ delay: 2700, loop: true, callback: () => {
-        if (!parts.eyes.visible) return;
-        showOnly(EYES, "eyesClosed");
-        scene.time.delayedCall(120, () => { if (parts.eyesClosed.visible) showOnly(EYES, "eyes"); });
-      } });
-    } else {
-      scene.tweens.add({ targets: parts.eyes, scaleY: parts.eyes.baseScale * 0.12, hold: 90, duration: 110, yoyo: true, repeat: -1, repeatDelay: 2600 });
-    }
-    scene.tweens.add({ targets: parts.earLeft, angle: { from: -3, to: 3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
-    scene.tweens.add({ targets: parts.earRight, angle: { from: 3, to: -3 }, duration: 2100, ease: "Sine.InOut", yoyo: true, repeat: -1 });
 
-    // One tween per "channel" so a new reaction replaces the old one cleanly.
+    const pose = {
+      hop: 0,      // body lifted off the floor (rig units)
+      squash: 0,   // + flattens (crouch, landing), - stretches (take-off)
+      tilt: 0,     // head tilt from reactions (degrees)
+      dip: 0,      // head lowered (chewing)
+      flap: 0,     // both ears lifted outward (degrees)
+      pawL: 0,     // front paw lifted (rig units); legs stay upright, they only lift
+      pawR: 0,
+      lean: 0,     // head pulled by the tug rope (degrees)
+      idleTilt: 0, // slow curious head tilts while nothing else happens
+    };
+    const gaze = { tilt: 0, eyes: 0, toTilt: 0, toEyes: 0 };
+    const flop = { x: 0, v: 0 };  // ears swing out / in when the body goes up / down
+    const lag = { x: 0, v: 0 };   // ears trail behind a head turn
+    const prev = { y: null, vy: 0, angle: 0, va: 0 };
+    const legY = { left: parts.legLeft.y, right: parts.legRight.y };
+    const eyeBaseX = Object.fromEntries(EYES.map((key) => [key, parts[key].x]));
+    let clock = 0;
+
+    function spring(s, force, dt) {
+      s.v += (force - (170 * s.x) - (11 * s.v)) * dt;
+      s.x = clamp(s.x + (s.v * dt), -24, 24);
+    }
+
+    function frame(time, delta) {
+      if (!rig.active) return;
+      const dt = Math.min(delta, 50) / 1000;
+      if (dt <= 0) return;
+      clock += dt;
+      const breathe = Math.sin(clock * Math.PI * 2 / 2.8);
+      const follow = 1 - Math.exp(-dt * 9);
+      gaze.tilt += (gaze.toTilt - gaze.tilt) * follow;
+      gaze.eyes += (gaze.toEyes - gaze.eyes) * follow;
+
+      rig.y = -pose.hop;
+      rig.scaleY = scale * (1 + (breathe * 0.009) - pose.squash);
+      rig.scaleX = scale * (1 + (pose.squash * 0.55));
+      head.y = restHeadY + pose.dip + (breathe * 0.6);
+      head.angle = pose.tilt + pose.idleTilt + pose.lean + gaze.tilt;
+      EYES.forEach((key) => { parts[key].x = eyeBaseX[key] + gaze.eyes; });
+      parts.legLeft.y = legY.left - pose.pawL;
+      parts.legLeft.angle = pose.pawL * 0.6;
+      parts.legRight.y = legY.right - pose.pawR;
+      parts.legRight.angle = -pose.pawR * 0.6;
+
+      // Follow-through: the ears are floppy, so they react to how the head moves.
+      const y = rig.y + (head.y * rig.scaleY / scale);
+      if (prev.y === null) { prev.y = y; prev.angle = head.angle; }
+      const vy = (y - prev.y) / dt;
+      const va = (head.angle - prev.angle) / dt;
+      spring(flop, clamp((vy - prev.vy) / dt, -1500, 1500) * 2.6, dt);
+      spring(lag, -clamp((va - prev.va) / dt, -6000, 6000) * 0.25, dt);
+      Object.assign(prev, { y, vy, angle: head.angle, va });
+
+      const sway = 2.5 * Math.sin(clock * Math.PI * 2 / 4.2);
+      parts.earLeft.angle = sway + pose.flap + flop.x + lag.x;
+      parts.earRight.angle = -sway - pose.flap - flop.x + lag.x;
+    }
+    scene.events.on("update", frame);
+    dog.once("destroy", () => scene.events.off("update", frame));
+
+    // Blinks and idle head tilts come at uneven times, like a real pet.
+    function blink() {
+      if (!parts.eyes.visible) return;
+      if (parts.eyesClosed) {
+        showOnly(EYES, "eyesClosed");
+        scene.time.delayedCall(110, () => { if (parts.eyesClosed.visible) showOnly(EYES, "eyes"); });
+      } else {
+        scene.tweens.add({ targets: parts.eyes, scaleY: parts.eyes.baseScale * 0.1, duration: 70, hold: 40, yoyo: true, ease: "Sine.InOut" });
+      }
+    }
+    (function nextBlink() {
+      scene.time.delayedCall(2200 + (Math.random() * 3000), () => {
+        if (!rig.active) return;
+        blink();
+        if (Math.random() < 0.25) scene.time.delayedCall(260, blink);
+        nextBlink();
+      });
+    })();
+    (function nextIdleTilt() {
+      scene.time.delayedCall(3500 + (Math.random() * 3500), () => {
+        if (!rig.active) return;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        scene.tweens.add({ targets: pose, idleTilt: side * (4 + (Math.random() * 3)), duration: 420, hold: 700, yoyo: true, ease: "Sine.InOut" });
+        nextIdleTilt();
+      });
+    })();
+
+    // One chain of steps per "channel" (body, head, ears, paws). A new
+    // reaction replaces the old one on that channel and starts from wherever
+    // the old one was, so nothing jumps. Every chain ends back at rest.
     const channels = {};
     const timers = {};
-    function channel(name, config, reset) {
+    function channel(name, steps) {
       channels[name]?.stop();
-      reset?.();
-      channels[name] = scene.tweens.add({ ...config, onComplete: () => reset?.() });
+      channels[name] = scene.tweens.chain({ targets: pose, tweens: steps });
     }
     function later(name, ms, fn) {
       timers[name]?.remove(false);
       timers[name] = scene.time.delayedCall(ms, fn);
     }
-    const resetHead = () => { head.y = restHeadY; head.angle = 0; };
-    const resetHop = () => { rig.y = 0; };
-    const resetEars = () => { parts.earLeft.angle = 0; parts.earRight.angle = 0; };
-    const resetLegs = () => { parts.legLeft.angle = 0; parts.legRight.angle = 0; };
+    const repeatSteps = (times, steps) => Array.from({ length: times }, () => steps).flat();
 
-    function hop(height, times, duration = 170) {
-      channel("hop", { targets: rig, y: -height, duration, ease: "Quad.Out", yoyo: true, repeat: times - 1 }, resetHop);
+    // Crouch, take off stretched, fall, squash on landing, settle.
+    function hop(height, times, air = 160) {
+      channel("body", repeatSteps(times, [
+        { squash: 0.06, duration: 80, ease: "Sine.Out" },
+        { hop: height, squash: -0.05, duration: air, ease: "Quad.Out" },
+        { hop: 0, squash: -0.02, duration: air * 0.85, ease: "Quad.In" },
+        { squash: 0.07, duration: 60, ease: "Sine.Out" },
+        { squash: 0, duration: 150, ease: "Back.Out" },
+      ]));
+    }
+    function headTilts(angles, step) {
+      channel("head", [...angles, 0].map((tilt) => ({ tilt, duration: step, ease: "Sine.InOut" })));
+    }
+    function flapEars(angle, times) {
+      channel("ears", repeatSteps(times, [
+        { flap: angle, duration: 120, ease: "Sine.Out" },
+        { flap: 0, duration: 170, ease: "Sine.InOut" },
+      ]));
+    }
+    function paws(lift, times, step = 120) {
+      channel("paws", [
+        ...repeatSteps(times, [
+          { pawL: lift, pawR: 0, duration: step, ease: "Sine.InOut" },
+          { pawL: 0, pawR: lift, duration: step, ease: "Sine.InOut" },
+        ]),
+        { pawL: 0, pawR: 0, duration: step, ease: "Sine.InOut" },
+      ]);
     }
     // Show an expression for a while, then go back to normal. Does nothing
     // if that picture has not been drawn.
@@ -343,57 +445,60 @@
       tailTween.timeScale = speed;
       later("wag", ms, () => { tailTween.timeScale = 1; });
     }
-    function flapEars(angle, times) {
-      channel("ears", { targets: parts.earLeft, angle: -angle, duration: 120, yoyo: true, repeat: times - 1, ease: "Sine.InOut",
-        onUpdate: () => { parts.earRight.angle = -parts.earLeft.angle; } }, resetEars);
-    }
 
     const ACTIONS = {
+      // Leans into the hand.
       pet() {
-        channel("head", { targets: head, angle: { from: -6, to: 10 }, duration: 160, yoyo: true, repeat: 1, ease: "Sine.InOut" }, resetHead);
-        hop(8, 1);
-        flapEars(12, 2);
+        headTilts([9, -4], 180);
+        hop(6, 1, 140);
+        flapEars(10, 1);
         happyFace(800);
         setMouth("mouthOpen", 500);
         tongue(500);
         wagFaster(900);
       },
+      // Head dips with each chew.
       eat() {
-        channel("head", { targets: head, y: restHeadY + 5, angle: { from: 4, to: -6 }, duration: 110, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
+        channel("head", [
+          { dip: 4, tilt: 3, duration: 100, ease: "Sine.Out" },
+          { dip: 1, tilt: -3, duration: 100, ease: "Sine.InOut" },
+          { dip: 4, tilt: 2, duration: 100, ease: "Sine.InOut" },
+          { dip: 0, tilt: 0, duration: 150, ease: "Sine.InOut" },
+        ]);
         happyFace(520);
         chew(520);
         wagFaster(600, 2.4);
       },
       tug() {
-        channel("head", { targets: head, angle: { from: -10, to: 12 }, duration: 120, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
-        channel("legs", { targets: parts.legLeft, angle: -10, duration: 140, yoyo: true, repeat: 1,
-          onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }, resetLegs);
-        flapEars(10, 2);
+        headTilts([-10, 8, -5], 120);
+        paws(5, 1, 110);
+        flapEars(10, 1);
         wagFaster(800);
       },
       fetch() {
-        hop(16, 1, 190);
-        channel("legs", { targets: parts.legRight, angle: -14, duration: 150, yoyo: true, repeat: 1 }, resetLegs);
-        flapEars(16, 2);
+        hop(14, 1, 180);
+        paws(6, 1, 110);
+        flapEars(14, 1);
         happyFace(700);
         setMouth("mouthOpen", 600);
         tongue(600);
         wagFaster(1000);
       },
-      // Watching the food go round: two hops, ears up, fast wag.
+      // Watching the food go round: two hops, paws going, fast wag.
       excited() {
-        hop(12, 2, 170);
-        flapEars(14, 3);
+        hop(10, 2, 150);
+        paws(5, 2, 110);
+        flapEars(12, 2);
         setEyes("eyesWide", 1800);
         setMouth("mouthOpen", 1400);
         tongue(1400);
         wagFaster(1800, 4);
       },
       happy() {
-        hop(14, 2, 180);
-        channel("head", { targets: head, angle: { from: -6, to: 12 }, duration: 160, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
-        channel("legs", { targets: parts.legLeft, angle: 16, duration: 150, yoyo: true, repeat: 2 }, resetLegs);
-        flapEars(20, 3);
+        hop(12, 2, 160);
+        headTilts([-6, 10, -4], 160);
+        paws(6, 2, 120);
+        flapEars(16, 2);
         happyFace(1300);
         setMouth("mouthOpen", 1100);
         tongue(1100);
@@ -402,7 +507,6 @@
     };
 
     let running = null;
-    const eyeBaseX = Object.fromEntries(EYES.map((key) => [key, parts[key].x]));
     return {
       dog,
       rig,
@@ -418,25 +522,34 @@
       play(action) {
         (ACTIONS[action] || ACTIONS.pet)();
       },
+      // While chasing the disc: a quick bounding bob with paws going.
       setRunning(on) {
         running?.forEach((tween) => tween.stop());
         running = null;
-        resetLegs();
-        resetHop();
-        if (!on) return;
+        channels.body?.stop();
+        channels.paws?.stop();
+        if (!on) {
+          scene.tweens.add({ targets: pose, hop: 0, squash: 0, pawL: 0, pawR: 0, duration: 160, ease: "Sine.Out" });
+          return;
+        }
         tongue(1400);
         wagFaster(1400, 4);
         running = [
-          scene.tweens.add({ targets: parts.legLeft, angle: { from: -12, to: 12 }, duration: 110, yoyo: true, repeat: -1,
-            onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }),
-          scene.tweens.add({ targets: rig, y: -7, duration: 110, ease: "Quad.Out", yoyo: true, repeat: -1 }),
+          scene.tweens.add({ targets: pose, hop: 7, squash: -0.03, duration: 130, ease: "Sine.Out", yoyo: true, repeat: -1 }),
+          scene.tweens.add({ targets: pose, pawL: { from: 0, to: 6 }, duration: 130, ease: "Sine.InOut", yoyo: true, repeat: -1,
+            onUpdate: () => { pose.pawR = 6 - pose.pawL; } }),
         ];
       },
       // Turn the head and eyes toward a point in the scene; look(null) resets.
+      // (the head eases there over a few frames instead of snapping)
       look(x) {
         const dx = x == null ? 0 : x - worldPoint(head, 0, 0).x;
-        head.angle = clamp(dx / 7, -14, 14);
-        EYES.forEach((key) => { parts[key].x = eyeBaseX[key] + clamp(dx / 22, -5, 5); });
+        gaze.toTilt = clamp(dx / 7, -14, 14);
+        gaze.toEyes = clamp(dx / 22, -5, 5);
+      },
+      // Head pulled by the tug rope (degrees); pull(0) lets go.
+      pull(angle) {
+        pose.lean = angle;
       },
       anchor(name) {
         const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;
@@ -1465,13 +1578,13 @@
             if (gameObject !== rope || !flags.fed || flags.played) return;
             rope.x = clamp(dragX, width * 0.1, ropeStart.x);
             const pull = clamp(ropeStart.x - rope.x, 0, 84);
-            dog.head.setAngle(-pull / 8);
+            dog.pull(-pull / 8);
           });
           this.input.on("dragend", (pointer, gameObject) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
             rope.setScale(1);
             const pull = ropeStart.x - rope.x;
-            dog.head.setAngle(0);
+            dog.pull(0);
             this.tweens.add({ targets: rope, x: ropeStart.x, duration: 180, ease: "Quad.Out" });
             if (pull >= 52) {
               progress.tugCount += 1;

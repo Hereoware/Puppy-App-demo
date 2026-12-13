@@ -47,10 +47,35 @@ def poly_mask(shape, pts):
 # --------------------------------------------------------------- head + ears
 head = rgba("head")                       # 301 x 210, nose centre x = 150.5
 S_H = 0.571                               # rig units per head pixel
-HEAD_ANCHOR, HEAD_DEST = (150.5, 0), (120, 32)
-hu = lambda hx, hy: (round(120 + (hx - 150.5) * S_H, 1), round(32 + hy * S_H, 1))
+
+# Shorter face: rows below the eyes are squeezed. The chin stays where it was,
+# so the top of the head comes down instead. Head pixel coordinates below are
+# the drawn (unsqueezed) ones; fy() maps them onto the squeezed head.
+FACE_FROM, FACE_SQUASH = 84, 0.84
+
+
+def fy(hy):
+    return hy if hy <= FACE_FROM else FACE_FROM + (hy - FACE_FROM) * FACE_SQUASH
+
+
+def squash_rows(arr, start=FACE_FROM, k=FACE_SQUASH):
+    h, w = arr.shape[:2]
+    low = cv2.resize(arr[start:], (w, round((h - start) * k)), interpolation=cv2.INTER_AREA)
+    return np.concatenate([arr[:start], low])
+
+
+def squash_all(arr, k=FACE_SQUASH):
+    h, w = arr.shape[:2]
+    return cv2.resize(arr, (w, round(h * k)), interpolation=cv2.INTER_AREA)
+
+
+head = squash_rows(head)
+HEAD_TOP = 32 + (210 - fy(210)) * S_H    # chin stays at 32 + 210 * S_H
+HEAD_ANCHOR, HEAD_DEST = (150.5, 0), (120, HEAD_TOP)
+hu = lambda hx, hy: (round(120 + (hx - 150.5) * S_H, 1), round(HEAD_TOP + fy(hy) * S_H, 1))
 
 ear_left_poly = [(-5, 36), (40, 34), (60, 40), (73, 50), (74, 100), (73, 140), (71, 166), (56, 190), (-5, 190)]
+ear_left_poly = [(x, fy(y)) for x, y in ear_left_poly]
 ear_right_poly = [(301 - x, y) for x, y in ear_left_poly]
 ear_masks = {
     "ear-left": poly_mask(head.shape, ear_left_poly),
@@ -100,7 +125,7 @@ for name, dy in [("eyes", 0), ("eyes-happy", -3)]:
     cv.save(OUT + name + ".png")
 
 for name in ("mouth-open", "tongue"):
-    arr = rgba(name)
+    arr = squash_all(rgba(name))
     h, w = arr.shape[:2]
     scale = S_H * 108 / w            # corners just past the drawn smile (100..200)
     paste(canvas(), arr, (w / 2, 0), hu(150.5, 160), scale).save(OUT + name + ".png")
