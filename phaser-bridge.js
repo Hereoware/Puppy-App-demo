@@ -117,31 +117,31 @@
       wallBottom: 0xf8e1c8,
       wallStripe: 0xffffff,
       skirting: 0xf0d0ad,
-      floorTop: 0xeac792,
-      floorBottom: 0xd9a96e,
+      floorTop: 0xe2c497,
+      floorBottom: 0xcfa776,
       floorLine: 0xc38f57,
-      skyTop: 0x9fd6ff,
-      skyBottom: 0xe8f6ff,
-      hill: 0x9fd88a,
-      hillDark: 0x7cc06c,
+      skyTop: 0xaacde2,
+      skyBottom: 0xe9f0ee,
+      hill: 0xaed096,
+      hillDark: 0x92bb7d,
       windowFrame: 0xfffaf2,
       frameShadow: 0xe4cdb6,
-      curtain: 0xffc9a3,
-      curtainShadow: 0xf0ad80,
+      curtain: 0xeec3a5,
+      curtainShadow: 0xd9a585,
       plantLeaf: 0x6ca66f,
       wood: 0xc38b5c,
       woodDark: 0x9a6640,
-      rugOuter: 0x8dd9d1,
-      rugInner: 0xd9f7f3,
+      rugOuter: 0xa3c9c0,
+      rugInner: 0xdeede7,
       bowlFood: trial?.t === 1 ? 0xf6923d : 0x85a0bc,
       text: 0x5a4637,
       textSoft: 0x8a7565,
       bubble: 0xfffbf6,
       bubbleBorder: 0xeed9c6,
-      accent: trial?.a === 1 ? 0xf18f52 : 0x5b7cff,
-      heart: 0xff8097,
+      accent: trial?.a === 1 ? 0xd9895a : 0x7f95cf,
+      heart: 0xec8c9a,
       sparkle: 0xffee98,
-      progressFill: 0x8fd26e,
+      progressFill: 0x9fc787,
       activeChip: 0xffe1c7,
       idleChip: 0xf1ede8,
     };
@@ -502,10 +502,11 @@
     const g = scene.add.graphics();
     g.fillStyle(bagColor, 1);
     g.fillRoundedRect(-24, -34, 48, 68, 8);
-    g.fillStyle(0xffffff, 0.22);
-    g.fillRoundedRect(-24, -34, 48, 10, { tl: 8, tr: 8, bl: 0, br: 0 });
-    g.fillStyle(0x000000, 0.08);
-    g.fillRect(14, -24, 6, 58);
+    g.fillStyle(0x000000, 0.07);
+    g.fillRect(14, -26, 8, 60);
+    g.lineStyle(1.6, 0x6b4a2b, 0.35);
+    g.lineBetween(-24, -24, 24, -24); // folded top
+    g.strokeRoundedRect(-24, -34, 48, 68, 8);
     bag.add([
       g,
       text(scene, 0, -12, title, { fontSize: "9px", fontStyle: "900", color: textColor }).setOrigin(0.5),
@@ -619,41 +620,41 @@
   function drawPark(scene, width, height, layout) {
     const horizon = layout.playH * 0.58;
     const g = scene.add.graphics();
-    g.fillGradientStyle(0x9fd6ff, 0x9fd6ff, 0xe6f6ff, 0xe6f6ff, 1);
+    g.fillGradientStyle(0xaacde2, 0xaacde2, 0xe9f0ee, 0xe9f0ee, 1);
     g.fillRect(0, 0, width, horizon + 4);
-    g.fillStyle(0xfff3c4, 0.9);
+    g.fillStyle(0xf3e6bd, 1);
     g.fillCircle(width * 0.84, layout.playH * 0.2, 26);
-    g.fillStyle(0xfff3c4, 0.3);
+    g.fillStyle(0xf3e6bd, 0.25);
     g.fillCircle(width * 0.84, layout.playH * 0.2, 40);
-    g.fillStyle(0xffffff, 0.92);
+    g.fillStyle(0xfaf8f1, 0.9);
     for (const [cx, cy, s] of [[0.2, 0.2, 1], [0.55, 0.13, 0.8], [0.62, 0.3, 0.6]]) {
       g.fillEllipse(width * cx, layout.playH * cy, 70 * s, 22 * s);
       g.fillEllipse(width * cx + 16 * s, layout.playH * cy - 8 * s, 44 * s, 22 * s);
     }
     // Far hills.
-    g.fillStyle(0xbfe6a6, 1);
+    g.fillStyle(0xc4dcaa, 1);
     g.fillEllipse(width * 0.2, horizon + 6, width * 0.9, 90);
-    g.fillStyle(0xaedd93, 1);
+    g.fillStyle(0xb4d39c, 1);
     g.fillEllipse(width * 0.85, horizon + 10, width * 0.8, 74);
     // Trees.
     const tree = (x, y, s) => {
       g.fillStyle(0x9a6a45, 1);
       g.fillRoundedRect(x - 5 * s, y - 34 * s, 10 * s, 40 * s, 4 * s);
-      g.fillStyle(0x6fb766, 1);
+      g.fillStyle(0x86ad72, 1);
       g.fillCircle(x, y - 54 * s, 26 * s);
       g.fillCircle(x - 20 * s, y - 40 * s, 19 * s);
       g.fillCircle(x + 20 * s, y - 40 * s, 19 * s);
-      g.fillStyle(0x8fcd7c, 0.9);
+      g.fillStyle(0x97bb82, 0.8);
       g.fillCircle(x - 8 * s, y - 62 * s, 12 * s);
     };
     tree(width * 0.1, horizon + 6, 1.15);
     tree(width * 0.3, horizon - 2, 0.75);
     tree(width * 0.92, horizon + 8, 1.05);
     // Grass.
-    g.fillGradientStyle(0xa9dc82, 0xa9dc82, 0x86c463, 0x86c463, 1);
+    g.fillGradientStyle(0xb4d393, 0xb4d393, 0x98bd7b, 0x98bd7b, 1);
     g.fillRect(0, horizon, width, height - horizon);
     // Path curving away.
-    g.fillStyle(0xf1dcb0, 1);
+    g.fillStyle(0xe8d7b4, 1);
     g.beginPath();
     g.moveTo(width * 0.46, horizon);
     g.lineTo(width * 0.56, horizon);
@@ -670,7 +671,7 @@
     g.fillRect(bx - 26, by - 2, 5, 14);
     g.fillRect(bx + 21, by - 2, 5, 14);
     // Bushes and flowers.
-    g.fillStyle(0x76bd66, 1);
+    g.fillStyle(0x8ab478, 1);
     for (const [x, s] of [[0.03, 1], [0.97, 0.9], [0.42, 0.6]]) {
       g.fillCircle(width * x, horizon + 14, 18 * s);
       g.fillCircle(width * x + 16 * s, horizon + 18, 14 * s);
@@ -679,7 +680,7 @@
     for (const [fx, fy] of flowers) {
       const x = width * fx;
       const y = layout.playH * fy;
-      g.fillStyle(fx > 0.5 ? 0xffb3c7 : 0xfff1a8, 1);
+      g.fillStyle(fx > 0.5 ? 0xeebcc4 : 0xf1e2ad, 1);
       for (let i = 0; i < 5; i += 1) g.fillCircle(x + Math.cos(i * 1.26) * 4, y + Math.sin(i * 1.26) * 4, 3);
       g.fillStyle(0xffffff, 1);
       g.fillCircle(x, y, 2);
@@ -687,6 +688,41 @@
     // Soft shadow under the dog.
     g.fillStyle(0x4f8a3d, 0.18);
     g.fillEllipse(layout.dog.x, layout.dog.y + 2, width * 0.5, layout.playH * 0.07);
+  }
+
+  // A faint paper grain laid over the whole scene, for a matte, printed look.
+  function addPaperGrain(scene, width, height) {
+    if (!scene.textures.exists("paper-grain")) {
+      const size = 192;
+      const texture = scene.textures.createCanvas("paper-grain", size, size);
+      const ctx = texture.getContext();
+      const image = ctx.createImageData(size, size);
+      for (let i = 0; i < image.data.length; i += 4) {
+        const v = 235 + Math.floor(Math.random() * 20);
+        image.data[i] = v;
+        image.data[i + 1] = v - 3;
+        image.data[i + 2] = v - 8;
+        image.data[i + 3] = 255;
+      }
+      ctx.putImageData(image, 0, 0);
+      // A few soft fibres.
+      ctx.globalAlpha = 0.08;
+      ctx.strokeStyle = "#8a6a4a";
+      for (let i = 0; i < 40; i += 1) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + Math.random() * 10, y + Math.random() * 6, x + 6 + Math.random() * 14, y + Math.random() * 8 - 4);
+        ctx.stroke();
+      }
+      texture.refresh();
+    }
+    return scene.add.tileSprite(0, 0, width, height, "paper-grain")
+      .setOrigin(0)
+      .setDepth(100)
+      .setAlpha(0.55)
+      .setBlendMode(getPhaser().BlendModes.MULTIPLY);
   }
 
   // Runs draw(), returns everything it added so it can be shown or hidden.
@@ -736,10 +772,10 @@
     const bg = scene.add.graphics();
     bg.fillStyle(0x6b4a2b, 0.25);
     bg.fillRoundedRect(-bw / 2, -bh / 2 + 4, bw, bh, bh / 2);
-    bg.fillStyle(0xf08a4b, 1);
+    bg.fillStyle(0xdc9264, 1);
     bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
-    bg.fillStyle(0xffffff, 0.22);
-    bg.fillRoundedRect(-bw / 2 + 8, -bh / 2 + 5, bw - 16, 14, 7);
+    bg.lineStyle(2, 0xb06f45, 1);
+    bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
     button.add([bg, text(scene, 0, 0, "Start", { fontSize: "19px", fontStyle: "900", color: "#fffaf2" }).setOrigin(0.5)]);
     button.setSize(bw, bh);
     // Container hit areas start at the top-left corner (see the tray fix).
@@ -838,7 +874,7 @@
     const top = 12;
     const pillH = 40;
     drawRoundedPanel(scene, 12, top, 88, pillH, pillH / 2, palette.bubble, 1, palette.bubbleBorder, 2);
-    scene.add.circle(33, top + pillH / 2, 12, 0xf4be49).setStrokeStyle(2, 0xe5a52c);
+    scene.add.circle(33, top + pillH / 2, 12, 0xddbb72).setStrokeStyle(2, 0xb8954b);
     text(scene, 33, top + pillH / 2, "$", { fontSize: "14px", fontStyle: "900", color: "#fff8df" }).setOrigin(0.5);
     const coinValue = text(scene, 52, top + pillH / 2, "128", { fontSize: "14px", fontStyle: "800", color: colorHex(palette.text) }).setOrigin(0, 0.5);
 
@@ -993,6 +1029,7 @@
           park.setVisible(place === "park");
         };
 
+        addPaperGrain(this, width, height);
         const hud = createStatusHud(this, width, height, palette, detail);
         const dog = createPuppy(this, layout.dog.x, layout.dog.y, palette, trial.e, layout.dogScale);
         dog.dog.setScale(1.08);
@@ -1015,7 +1052,7 @@
         // Taps anywhere in the scene feed during the feeding step.
         const feedZone = this.add.zone(width / 2, layout.playH / 2, width, layout.playH).setDepth(40);
 
-        const dotColor = 0xe9763f;
+        const dotColor = 0xcf875c;
         const feedDots = Array.from({ length: FOOD_REQUIRED }, (_, index) => this.add.circle(bagTop.x - 21 + (index * 14), bagTop.y - 8, 5, dotColor, index < progress.fedPieces ? 1 : 0.25).setStrokeStyle(1.5, dotColor).setVisible(false));
         const playTarget = activityIsTug ? TUG_REQUIRED : FETCH_REQUIRED;
         const playAnchor = activityIsTug ? rope : disc;
@@ -1093,8 +1130,8 @@
           hud.setHint("Tap Start to see today's snack.");
           const card = createIntroCard(this, width, layout, palette, "Snack time", "Two snacks. One is picked for today.");
           const bagY = layout.playH * 0.52;
-          const carrotBag = createFoodBag(this, width * 0.3, bagY, "CARROT", { t: 1 }, 0xf2c472, "#8c5a2f", palette).setScale(1.7).setDepth(card.depth + 1);
-          const fishBag = createFoodBag(this, width * 0.7, bagY, "FISH", { t: 0 }, 0x92b9da, "#38556f", palette).setScale(1.7).setDepth(card.depth + 1);
+          const carrotBag = createFoodBag(this, width * 0.3, bagY, "CARROT", { t: 1 }, 0xe6c58c, "#7f5833", palette).setScale(1.7).setDepth(card.depth + 1);
+          const fishBag = createFoodBag(this, width * 0.7, bagY, "FISH", { t: 0 }, 0xa9bccd, "#3f566b", palette).setScale(1.7).setDepth(card.depth + 1);
           const chosen = trial.t === 1 ? carrotBag : fishBag;
           const other = trial.t === 1 ? fishBag : carrotBag;
 
