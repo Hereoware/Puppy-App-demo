@@ -86,6 +86,19 @@ The idle loop (breathing, blinking, ear sway, tail wag) starts on its own.
    Export PNGs at 2–3× size and set `TEX` to match.
 5. Bump `CACHE_NAME` in `service-worker.js` and update its file list, so phones pick up the new pictures.
 
+### Current art (Dec 13)
+
+The dog now uses drawn PNGs (960 x 1040, `artScale: 4`) cut from the style
+sheets in `art-source/style/`: the front-facing expression sheet for the head,
+eyes, happy eyes, open mouth and tongue; the parts sheet for body and tail.
+The ears are split off the head and the front legs off the body, so a turned
+leg shows a little filled-in chest; leg swings were made smaller for that.
+The old SVGs stay in `assets/puppy/` as a fallback.
+To rebuild: `python art-source/tools/cut_parts.py`, then `assemble_rig.py`
+(prints the pivots for `DOG_RIG`), then `preview_rig.py` (stacked check
+sheet in `art-source/build/`). Needs Pillow, numpy, scipy, opencv.
+The jump and landing sheets in `art-source/actions/` are not used yet.
+
 ### Option B: frame-by-frame or skeletal animation (Spine, DragonBones)
 
 Keep the interface above and rewrite only `createPuppy`:

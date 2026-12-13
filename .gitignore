@@ -16,3 +16,5 @@ trial-orders/*.csv
 Puppy-App-Updated-Source.zip
 .neon
 node_modules/
+
+art-source/build/

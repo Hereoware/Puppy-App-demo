@@ -60,28 +60,28 @@
   // ---------------------------------------------------------------------------
   const DOG_RIG = {
     size: { width: 240, height: 260 },
-    artScale: 1, // the current SVGs are drawn at 240 x 260
+    artScale: 4, // drawn PNGs at 960 x 1040 (art-source/ has the sheets they were cut from)
     feet: { x: 120, y: 250 }, // stands on the floor here
     neck: { x: 120, y: 150 }, // the head turns around here
     layers: [
-      { key: "tail", file: "tail.svg", pivot: [172, 232] },
-      { key: "body", file: "body.svg" },
-      { key: "legLeft", file: "leg-left.svg", pivot: [94, 180] },
-      { key: "legRight", file: "leg-right.svg", pivot: [146, 180] },
-      { key: "face", file: "head.svg", inHead: true },
-      { key: "mouthOpen", file: null, inHead: true, hidden: true },
+      { key: "tail", file: "tail.png", pivot: [192, 226] },
+      { key: "body", file: "body.png" },
+      { key: "legLeft", file: "leg-left.png", pivot: [91, 171] },
+      { key: "legRight", file: "leg-right.png", pivot: [153, 169] },
+      { key: "face", file: "head.png", inHead: true },
+      { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
-      { key: "tongue", file: "tongue.svg", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.svg", inHead: true, pivot: [84, 50] },
-      { key: "earRight", file: "ear-right.svg", inHead: true, pivot: [156, 50] },
-      { key: "eyes", file: "eyes.svg", inHead: true, pivot: [120, 92] },
-      { key: "eyesHappy", file: "eyes-happy.svg", inHead: true, hidden: true },
+      { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [69, 58] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [171, 58] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [120, 78] },
+      { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [120, 132], headTop: [120, 34] },
+    anchors: { mouth: [120, 131], headTop: [120, 34] },
   };
 
   function getPhaser() {
@@ -373,7 +373,7 @@
       },
       fetch() {
         hop(16, 1, 190);
-        channel("legs", { targets: parts.legRight, angle: -22, duration: 150, yoyo: true, repeat: 1 }, resetLegs);
+        channel("legs", { targets: parts.legRight, angle: -14, duration: 150, yoyo: true, repeat: 1 }, resetLegs);
         flapEars(16, 2);
         happyFace(700);
         setMouth("mouthOpen", 600);
@@ -392,7 +392,7 @@
       happy() {
         hop(14, 2, 180);
         channel("head", { targets: head, angle: { from: -6, to: 12 }, duration: 160, yoyo: true, repeat: 2, ease: "Sine.InOut" }, resetHead);
-        channel("legs", { targets: parts.legLeft, angle: 26, duration: 150, yoyo: true, repeat: 2 }, resetLegs);
+        channel("legs", { targets: parts.legLeft, angle: 16, duration: 150, yoyo: true, repeat: 2 }, resetLegs);
         flapEars(20, 3);
         happyFace(1300);
         setMouth("mouthOpen", 1100);
@@ -427,7 +427,7 @@
         tongue(1400);
         wagFaster(1400, 4);
         running = [
-          scene.tweens.add({ targets: parts.legLeft, angle: { from: -18, to: 18 }, duration: 110, yoyo: true, repeat: -1,
+          scene.tweens.add({ targets: parts.legLeft, angle: { from: -12, to: 12 }, duration: 110, yoyo: true, repeat: -1,
             onUpdate: () => { parts.legRight.angle = -parts.legLeft.angle; } }),
           scene.tweens.add({ targets: rig, y: -7, duration: 110, ease: "Quad.Out", yoyo: true, repeat: -1 }),
         ];

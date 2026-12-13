@@ -4,7 +4,7 @@
 //  2. shows reminder notifications sent by the server, even when the app is closed;
 //  3. opens the app when a reminder is tapped.
 // Bump CACHE_NAME whenever an image or vendor file changes (they are cache first).
-const CACHE_NAME = "puppy-day-v20";
+const CACHE_NAME = "puppy-day-v21";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -20,16 +20,17 @@ const APP_FILES = [
   "./icons/icon-512.png",
   // Playroom: Phaser and the art (cache first, so bump CACHE_NAME when art changes).
   "./vendor/phaser-3.90.0.min.js",
-  "./assets/puppy/tail.svg",
-  "./assets/puppy/body.svg",
-  "./assets/puppy/leg-left.svg",
-  "./assets/puppy/leg-right.svg",
-  "./assets/puppy/head.svg",
-  "./assets/puppy/tongue.svg",
-  "./assets/puppy/ear-left.svg",
-  "./assets/puppy/ear-right.svg",
-  "./assets/puppy/eyes.svg",
-  "./assets/puppy/eyes-happy.svg",
+  "./assets/puppy/tail.png",
+  "./assets/puppy/body.png",
+  "./assets/puppy/leg-left.png",
+  "./assets/puppy/leg-right.png",
+  "./assets/puppy/head.png",
+  "./assets/puppy/tongue.png",
+  "./assets/puppy/ear-left.png",
+  "./assets/puppy/ear-right.png",
+  "./assets/puppy/eyes.png",
+  "./assets/puppy/eyes-happy.png",
+  "./assets/puppy/mouth-open.png",
   "./assets/playroom/carrot.svg",
   "./assets/playroom/fish.svg",
   "./assets/playroom/bowl.svg",
