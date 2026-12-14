@@ -99,6 +99,14 @@ for name, (pts, inner, side, pivot) in EARS.items():
     pivots[name] = hu(*pivot)
 place(face, 0, 0).save(OUT + "head.png")
 
+# Neck: the head's own neck fur, as a fixed layer on the body under the head.
+# When the head tilts or dips, this is what shows behind it (not the collar).
+neck = face.copy()                                 # without the ears
+neck_rows = np.clip((ys - 150) / 25.0, 0, 1)          # from below the eyes down, fading in
+neck[..., 3] = (neck[..., 3] * neck_rows).astype(np.uint8)
+neck[..., :3] = cv2.GaussianBlur(neck[..., :3], (0, 0), 1.2)  # soft, so no second chin line shows
+place(neck, 0, 0).save(OUT + "neck.png")
+
 P = json.load(open(SRC + "place.json"))
 for name in ("eyes", "eyes-happy", "mouth-open", "tongue"):
     p = P[name]

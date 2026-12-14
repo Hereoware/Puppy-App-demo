@@ -69,6 +69,7 @@
       { key: "body", file: "body.png" },
       { key: "legLeft", file: "leg-left.png", pivot: [91, 171] },
       { key: "legRight", file: "leg-right.png", pivot: [153, 169] },
+      { key: "neck", file: "neck.png" }, // fixed neck fur under the head, so a moving head stays attached
       { key: "face", file: "head.png", inHead: true },
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
@@ -368,7 +369,7 @@
       scene.time.delayedCall(3500 + (Math.random() * 3500), () => {
         if (!rig.active) return;
         const side = Math.random() < 0.5 ? -1 : 1;
-        scene.tweens.add({ targets: pose, idleTilt: side * (4 + (Math.random() * 3)), duration: 420, hold: 700, yoyo: true, ease: "Sine.InOut" });
+        scene.tweens.add({ targets: pose, idleTilt: side * (3 + (Math.random() * 2)), duration: 420, hold: 700, yoyo: true, ease: "Sine.InOut" });
         nextIdleTilt();
       });
     })();
@@ -453,7 +454,7 @@
     const ACTIONS = {
       // Leans into the hand.
       pet() {
-        headTilts([9, -4], 180);
+        headTilts([6, -3], 180);
         hop(6, 1, 140);
         flapEars(10, 1);
         happyFace(800);
@@ -464,9 +465,9 @@
       // Head dips with each chew.
       eat() {
         channel("head", [
-          { dip: 4, tilt: 3, duration: 100, ease: "Sine.Out" },
-          { dip: 1, tilt: -3, duration: 100, ease: "Sine.InOut" },
-          { dip: 4, tilt: 2, duration: 100, ease: "Sine.InOut" },
+          { dip: 2.5, tilt: 2, duration: 100, ease: "Sine.Out" },
+          { dip: 0.8, tilt: -2, duration: 100, ease: "Sine.InOut" },
+          { dip: 2.5, tilt: 1.5, duration: 100, ease: "Sine.InOut" },
           { dip: 0, tilt: 0, duration: 150, ease: "Sine.InOut" },
         ]);
         happyFace(520);
@@ -474,7 +475,7 @@
         wagFaster(600, 2.4);
       },
       tug() {
-        headTilts([-10, 8, -5], 120);
+        headTilts([-7, 6, -4], 120);
         paws(5, 1, 110);
         flapEars(10, 1);
         wagFaster(800);
@@ -500,7 +501,7 @@
       },
       happy() {
         hop(12, 2, 160);
-        headTilts([-6, 10, -4], 160);
+        headTilts([-5, 7, -3], 160);
         paws(6, 2, 120);
         flapEars(16, 2);
         happyFace(1300);
@@ -548,12 +549,12 @@
       // (the head eases there over a few frames instead of snapping)
       look(x) {
         const dx = x == null ? 0 : x - worldPoint(head, 0, 0).x;
-        gaze.toTilt = clamp(dx / 7, -14, 14);
+        gaze.toTilt = clamp(dx / 9, -10, 10);
         gaze.toEyes = clamp(dx / 22, -5, 5);
       },
       // Head pulled by the tug rope (degrees); pull(0) lets go.
       pull(angle) {
-        pose.lean = angle;
+        pose.lean = clamp(angle, -8, 8);
       },
       anchor(name) {
         const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;
