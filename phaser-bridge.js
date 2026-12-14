@@ -1184,7 +1184,7 @@
           ropeLine.lineStyle(7, 0x9b6a45, 1);
           ropeLine.beginPath();
           ropeLine.moveTo(endX, endY);
-          const sag = 14 - clamp((ropeStart.x - rope.x) / 6, 0, 12);
+          const sag = 14 - clamp(Math.abs(ropeStart.x - rope.x) / 6, 0, 12); // a pulled rope goes taut either way
           const midX = (endX + mouth.x) / 2 - sag;
           const midY = (endY + mouth.y) / 2 + sag;
           for (let step = 1; step <= 12; step += 1) {
@@ -1446,7 +1446,7 @@
           if (activityIsTug) {
             rope.setInteractive({ cursor: "grab" });
             this.input.setDraggable(rope);
-            hud.setHint("Now tug the rope three times. Pull it left and let go.");
+            hud.setHint("Now tug the rope three times. Pull it left or right and let go.");
           } else {
             disc.setInteractive({ cursor: "pointer" });
             hud.setHint("Now tap the disc to throw it. The dog will chase it and bring it back.");
@@ -1563,14 +1563,15 @@
           });
           this.input.on("drag", (pointer, gameObject, dragX) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
-            rope.x = clamp(dragX, width * 0.1, ropeStart.x);
-            const pull = clamp(ropeStart.x - rope.x, 0, 84);
-            dog.pull(-pull / 8);
+            // Left or right both count: the rope moves up to 84 px either way (on screen).
+            rope.x = clamp(dragX, Math.max(width * 0.06, ropeStart.x - 84), Math.min(width * 0.94 - 80, ropeStart.x + 84));
+            const pull = rope.x - ropeStart.x;
+            dog.pull(pull / 8); // the head is pulled the way the rope goes
           });
           this.input.on("dragend", (pointer, gameObject) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
             rope.setScale(1);
-            const pull = ropeStart.x - rope.x;
+            const pull = Math.abs(rope.x - ropeStart.x);
             dog.pull(0);
             this.tweens.add({ targets: rope, x: ropeStart.x, duration: 180, ease: "Quad.Out" });
             if (pull >= 52) {
