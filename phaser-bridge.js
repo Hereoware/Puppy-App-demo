@@ -69,7 +69,6 @@
       { key: "body", file: "body.png" },
       { key: "legLeft", file: "leg-left.png", pivot: [91, 171] },
       { key: "legRight", file: "leg-right.png", pivot: [153, 169] },
-      { key: "neck", file: "neck.png" }, // fixed neck fur under the head, so a moving head stays attached
       { key: "face", file: "head.png", inHead: true },
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
@@ -246,13 +245,7 @@
 
     // Expression groups: only one picture per group is visible.
     const EYES = ["eyes", "eyesHappy", "eyesWide", "eyesClosed"].filter((key) => parts[key]);
-    // Open mouth and tongue are whole faces (art-source/tools/assemble_head_34.py):
-    // the plain face hides while one shows, so only one mouth is ever drawn.
-    const MOUTHS = ["mouthOpen", "mouthChew", "tongue"].filter((key) => parts[key]);
-    const showMouth = (key) => {
-      showOnly(MOUTHS, key);
-      parts.face?.setVisible(!key || !parts[key]);
-    };
+    const MOUTHS = ["mouthOpen", "mouthChew"].filter((key) => parts[key]);
     const showOnly = (group, key) => group.forEach((name) => parts[name].setVisible(name === key));
 
     // ?rig=1 in the address: show pivots (red), neck/feet (green), anchors (blue).
@@ -375,7 +368,7 @@
       scene.time.delayedCall(3500 + (Math.random() * 3500), () => {
         if (!rig.active) return;
         const side = Math.random() < 0.5 ? -1 : 1;
-        scene.tweens.add({ targets: pose, idleTilt: side * (3 + (Math.random() * 2)), duration: 420, hold: 700, yoyo: true, ease: "Sine.InOut" });
+        scene.tweens.add({ targets: pose, idleTilt: side * (4 + (Math.random() * 3)), duration: 420, hold: 700, yoyo: true, ease: "Sine.InOut" });
         nextIdleTilt();
       });
     })();
@@ -432,23 +425,25 @@
     }
     function setMouth(key, ms) {
       if (!parts[key]) return;
-      showMouth(key);
-      later("mouth", ms, () => showMouth(null));
+      showOnly(MOUTHS, key);
+      later("mouth", ms, () => showOnly(MOUTHS, null));
     }
     function chew(ms) {
       if (!MOUTHS.length) return;
       let flip = 0;
       const timer = scene.time.addEvent({ delay: 110, repeat: Math.max(0, Math.floor(ms / 110) - 1), callback: () => {
         flip += 1;
-        showMouth(flip % 2 ? (parts.mouthChew ? "mouthChew" : null) : (parts.mouthOpen ? "mouthOpen" : null));
+        showOnly(MOUTHS, flip % 2 ? (parts.mouthChew ? "mouthChew" : null) : (parts.mouthOpen ? "mouthOpen" : null));
       } });
-      later("mouth", ms, () => { timer.remove(false); showMouth(null); });
+      later("mouth", ms, () => { timer.remove(false); showOnly(MOUTHS, null); });
     }
     function happyFace(ms) {
       setEyes("eyesHappy", ms);
     }
     function tongue(ms) {
-      setMouth("tongue", ms);
+      if (!parts.tongue) return;
+      parts.tongue.setVisible(true);
+      later("tongue", ms, () => parts.tongue.setVisible(false));
     }
     function wagFaster(ms, speed = 3.2) {
       tailTween.timeScale = speed;
@@ -458,19 +453,20 @@
     const ACTIONS = {
       // Leans into the hand.
       pet() {
-        headTilts([6, -3], 180);
+        headTilts([9, -4], 180);
         hop(6, 1, 140);
         flapEars(10, 1);
         happyFace(800);
         setMouth("mouthOpen", 500);
+        tongue(500);
         wagFaster(900);
       },
       // Head dips with each chew.
       eat() {
         channel("head", [
-          { dip: 2.5, tilt: 2, duration: 100, ease: "Sine.Out" },
-          { dip: 0.8, tilt: -2, duration: 100, ease: "Sine.InOut" },
-          { dip: 2.5, tilt: 1.5, duration: 100, ease: "Sine.InOut" },
+          { dip: 4, tilt: 3, duration: 100, ease: "Sine.Out" },
+          { dip: 1, tilt: -3, duration: 100, ease: "Sine.InOut" },
+          { dip: 4, tilt: 2, duration: 100, ease: "Sine.InOut" },
           { dip: 0, tilt: 0, duration: 150, ease: "Sine.InOut" },
         ]);
         happyFace(520);
@@ -478,7 +474,7 @@
         wagFaster(600, 2.4);
       },
       tug() {
-        headTilts([-7, 6, -4], 120);
+        headTilts([-10, 8, -5], 120);
         paws(5, 1, 110);
         flapEars(10, 1);
         wagFaster(800);
@@ -488,6 +484,7 @@
         paws(6, 1, 110);
         flapEars(14, 1);
         happyFace(700);
+        setMouth("mouthOpen", 600);
         tongue(600);
         wagFaster(1000);
       },
@@ -497,16 +494,18 @@
         paws(5, 2, 110);
         flapEars(12, 2);
         setEyes("eyesWide", 1800);
+        setMouth("mouthOpen", 1400);
         tongue(1400);
         wagFaster(1800, 4);
       },
       happy() {
         hop(12, 2, 160);
-        headTilts([-5, 7, -3], 160);
+        headTilts([-6, 10, -4], 160);
         paws(6, 2, 120);
         flapEars(16, 2);
         happyFace(1300);
         setMouth("mouthOpen", 1100);
+        tongue(1100);
         wagFaster(1500, 4);
       },
     };
@@ -516,8 +515,7 @@
       dog,
       rig,
       head,
-      // tongue.setVisible(true / false): the tongue face in place of any other mouth
-      tongue: { setVisible(on) { if (parts.tongue) showMouth(on ? "tongue" : null); return this; } },
+      tongue: parts.tongue || { setVisible() { return this; } }, // optional layer
       tail: parts.tail,
       earLeft: parts.earLeft,
       earRight: parts.earRight,
@@ -550,12 +548,12 @@
       // (the head eases there over a few frames instead of snapping)
       look(x) {
         const dx = x == null ? 0 : x - worldPoint(head, 0, 0).x;
-        gaze.toTilt = clamp(dx / 9, -10, 10);
+        gaze.toTilt = clamp(dx / 7, -14, 14);
         gaze.toEyes = clamp(dx / 22, -5, 5);
       },
       // Head pulled by the tug rope (degrees); pull(0) lets go.
       pull(angle) {
-        pose.lean = clamp(angle, -8, 8);
+        pose.lean = angle;
       },
       anchor(name) {
         const [ax, ay] = DOG_RIG.anchors[name] || DOG_RIG.anchors.mouth;

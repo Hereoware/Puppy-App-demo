@@ -104,27 +104,3 @@ for variant, part_name in [("laugh", "mouth-open"), ("tongue", "tongue")]:
     place[part_name] = {"x": bx0, "y": by1 - part.shape[0] * s, "scale": s, "box": [bx0, by0, bx1, by1]}
     print(part_name, "diff box", [round(v, 1) for v in (bx0, by0, bx1, by1)], "scale", round(s, 3))
 json.dump(place, open(OUT + "place.json", "w"), indent=1)
-
-
-def whole_face(variant, name):
-    """The finished expression redrawn onto the head's pixel grid (alpha = its own
-    outline). assemble_head_34 turns it into a complete face to swap in."""
-    from scipy import ndimage as ndi
-    x0, y0, x1, y1 = VARIANTS[variant]
-    region = img[y0:y1, x0:x1].astype(np.float32)
-    hs, hsc, hx, hy = match(parts["head"], region, np.arange(0.50, 0.75, 0.005))
-    H, W = parts["head"].shape[:2]
-    M = np.float32([[hsc, 0, hx], [0, hsc, hy]])
-    warped = cv2.warpAffine(region, M, (W, H), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_CUBIC,
-                            borderMode=cv2.BORDER_REPLICATE)
-    paper = np.median(np.concatenate([region[:3].reshape(-1, 3), region[-3:].reshape(-1, 3)]), axis=0)
-    lab, _ = ndi.label(np.sqrt(((warped - paper) ** 2).sum(-1)) < 26)
-    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
-    inside = cv2.GaussianBlur((~np.isin(lab, list(border))).astype(np.float32), (0, 0), 0.8)
-    out = np.dstack([np.clip(warped, 0, 255), inside * 255]).astype(np.uint8)
-    Image.fromarray(out).save(OUT + "cut-" + name + "-full.png")
-    print(name, "whole face from", variant, "scale", round(hsc, 3), "match", round(float(hs), 3))
-
-
-whole_face("laugh", "mouth-open")
-whole_face("tongue", "tongue")

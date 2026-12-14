@@ -4,7 +4,7 @@
 //  2. shows reminder notifications sent by the server, even when the app is closed;
 //  3. opens the app when a reminder is tapped.
 // Bump CACHE_NAME whenever an image or vendor file changes (they are cache first).
-const CACHE_NAME = "puppy-day-v28";
+const CACHE_NAME = "puppy-day-v29";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -22,7 +22,6 @@ const APP_FILES = [
   "./vendor/phaser-3.90.0.min.js",
   "./assets/puppy/tail.png",
   "./assets/puppy/body.png",
-  "./assets/puppy/neck.png",
   "./assets/puppy/leg-left.png",
   "./assets/puppy/leg-right.png",
   "./assets/puppy/head.png",

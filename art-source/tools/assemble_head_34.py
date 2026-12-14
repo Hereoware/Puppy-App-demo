@@ -67,8 +67,6 @@ EARS = {
                  [(28, 58), (55, 52), (75, 46), (105, 36), (125, 29), (150, 29), (175, 24)], -1, (45, 45)),
 }
 face = head.copy()
-ear_only_all = np.zeros((H, W), bool)
-strip_any = np.zeros((H, W), np.float32)
 pivots = {}
 for name, (pts, inner, side, pivot) in EARS.items():
     m = poly(head.shape, pts) & (head[..., 3] > 0)
@@ -80,7 +78,6 @@ for name, (pts, inner, side, pivot) in EARS.items():
     edge = np.interp(np.arange(H), [p[0] for p in inner], [p[1] for p in inner])[:, None]
     behind = (xs - edge) * side          # how far past the ear's inner edge, outward
     face[..., 3] = np.where(m & (behind > 22), 0, face[..., 3])   # ear only: not on the face
-    ear_only_all |= m & (behind > 22)
     # Under the ear's inner edge the face gets plain fur taken from the cheek next
     # to it (row by row), so a swinging ear shows no second outline.
     strip = m & (behind > -3) & (behind <= 22)
@@ -99,47 +96,13 @@ for name, (pts, inner, side, pivot) in EARS.items():
     blurred = cv2.GaussianBlur(fill, (0, 0), 2.5)
     w = cv2.GaussianBlur(strip.astype(np.float32), (0, 0), 1.5)[..., None]
     face[..., :3] = (rgb * (1 - w) + blurred * w).astype(np.uint8)
-    strip_any = np.maximum(strip_any, w[..., 0])
     pivots[name] = hu(*pivot)
 place(face, 0, 0).save(OUT + "head.png")
 
-# Neck: the head's own neck fur, as a fixed layer on the body under the head.
-# When the head tilts or dips, this is what shows behind it (not the collar).
-neck = face.copy()                                 # without the ears
-neck_rows = np.clip((ys - 206) / 14.0, 0, 1)          # only below the chin: no copy of the mouth in it
-neck[..., 3] = (neck[..., 3] * neck_rows).astype(np.uint8)
-neck[..., :3] = cv2.GaussianBlur(neck[..., :3], (0, 0), 1.2)  # soft, so no second chin line shows
-place(neck, 0, 0).save(OUT + "neck.png")
-
 P = json.load(open(SRC + "place.json"))
-for name in ("eyes", "eyes-happy"):
+for name in ("eyes", "eyes-happy", "mouth-open", "tongue"):
     p = P[name]
     place(rgba(name), p["x"], p["y"], p["scale"]).save(OUT + name + ".png")
-
-# Open mouth / tongue: a whole face that replaces head.png while shown (the game
-# hides head.png), so there is only ever one drawing of the mouth: no ghosting.
-# Above the eyes it is the plain face (eyes are separate layers that move);
-# from the nose down it is the finished expression from sheet 05.
-EDGE = soft * fade                       # same neck fade as head.png
-for name in ("mouth-open", "tongue"):
-    v = rgba(name + "-full").astype(np.float32)
-    w = np.clip((ys - 112) / 12.0, 0, 1) * (1 - strip_any)     # plain face on top and under the ears
-    w = np.broadcast_to(w, (H, W)).copy()
-    rgb = face[..., :3] * (1 - w[..., None]) + v[..., :3] * w[..., None]
-    a_face = face[..., 3].astype(np.float32)
-    # the neck fade must not touch the open jaw or the tongue (they hang lower than the closed mouth)
-    differs = np.abs(v[..., :3] - face[..., :3].astype(np.float32)).sum(-1) > 90
-    differs &= (ys > 140) & (v[..., 3] > 128)
-    keep = cv2.GaussianBlur(ndi.binary_dilation(differs, iterations=10).astype(np.float32), (0, 0), 3)
-    # its own neck edge (pale paper fringe) fades out too
-    own = np.clip(ndi.distance_transform_edt(v[..., 3] > 128) / 12.0, 0, 1)
-    low_v = np.clip((ys - 190) / 15.0, 0, 1)
-    own = own * low_v + (1 - low_v)
-    # outside the mouth, stay inside the plain head's outline (no second neck edge)
-    a_v = v[..., 3] * np.maximum(EDGE * own * (face[..., 3] / 255.0), keep) * (~ear_only_all)
-    alpha = a_face * (1 - w) + a_v * w
-    full = np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8)
-    place(full, 0, 0).save(OUT + name + ".png")
 
 e = P["eyes"]
 eye_part = rgba("eyes")
