@@ -60,29 +60,29 @@
   // ---------------------------------------------------------------------------
   const DOG_RIG = {
     size: { width: 240, height: 260 },
-    artScale: 4, // drawn PNGs at 960 x 1040 (art-source/ has the sheets they were cut from;
-    // head parts: 3/4 left-facing sheet 05, see art-source/tools/assemble_head_34.py)
+    artScale: 4, // drawn PNGs at 960 x 1040, made from the split parts in
+    // art-source/updated/ by art-source/tools/assemble_updated.py
     feet: { x: 120, y: 250 }, // stands on the floor here
-    neck: { x: 124, y: 100 }, // the head turns around here (under the chin)
+    neck: { x: 80.4, y: 118.4 }, // the head turns around here (middle of the neck)
     layers: [
-      { key: "tail", file: "tail.png", pivot: [192, 226] },
+      { key: "tail", file: "tail.png", pivot: [184.3, 201] },
       { key: "body", file: "body.png" },
-      { key: "legLeft", file: "leg-left.png", pivot: [91, 171] },
-      { key: "legRight", file: "leg-right.png", pivot: [153, 169] },
+      { key: "legLeft", file: "leg-left.png", pivot: [61.8, 137.1] },
+      { key: "legRight", file: "leg-right.png", pivot: [115.1, 147.7] },
       { key: "face", file: "head.png", inHead: true },
-      { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
+      { key: "mouthOpen", file: null, inHead: true, hidden: true }, // not in the new split yet
       { key: "mouthChew", file: null, inHead: true, hidden: true },
-      { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [80, 29.6] },
-      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [156.8, 32] },
-      { key: "eyes", file: "eyes.png", inHead: true, pivot: [108.6, 49] },
+      { key: "tongue", file: null, inHead: true, hidden: true }, // not in the new split yet
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [57.8, 21.2] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [125.7, 27.8] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [83.6, 54] },
       { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [102.6, 99.2], headTop: [125.6, 10.9] },
+    anchors: { mouth: [76.4, 90.4], headTop: [80.4, 11.9] },
   };
 
   function getPhaser() {
