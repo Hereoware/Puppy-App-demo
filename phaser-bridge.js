@@ -21,8 +21,8 @@
   };
 
   const FOOD_REQUIRED = 4;
-  const TUG_REQUIRED = 3;
-  const FETCH_REQUIRED = 2;
+  const TUG_REQUIRED = 4; // same as the 4 bites
+  const FETCH_REQUIRED = 4; // same as the 4 bites
 
   // ---------------------------------------------------------------------------
   // 1. Settings and file locations (paths are relative to index.html)
@@ -1068,7 +1068,7 @@
         feedLabel.setStyle({ fontStyle: feedActive ? "900" : "700" });
         playLabel.setStyle({ fontStyle: playActive || done ? "900" : "700" });
         if (done) stepLabel.setText("Today's puppy tasks are done.");
-        else stepLabel.setText(feedActive ? "Tap to feed one bite at a time." : (activityIsTug ? "Pull the rope three times." : "Throw the disc twice."));
+        else stepLabel.setText(feedActive ? "Tap to feed one bite at a time." : (activityIsTug ? `Pull the rope ${TUG_REQUIRED} times.` : `Throw the disc ${FETCH_REQUIRED} times.`));
       },
     };
   }
@@ -1452,7 +1452,7 @@
           if (activityIsTug) {
             rope.setInteractive({ cursor: "grab" });
             this.input.setDraggable(rope);
-            hud.setHint("Now tug the rope three times. Pull it left or right and let go.");
+            hud.setHint(`Now tug the rope ${TUG_REQUIRED} times. Pull it left or right and let go.`);
           } else {
             disc.setInteractive({ cursor: "pointer" });
             hud.setHint("Now tap the disc to throw it. The dog will chase it and bring it back.");
@@ -1541,7 +1541,7 @@
                       if (progress.fetchCount >= FETCH_REQUIRED) {
                         completePlay();
                       } else {
-                        hud.setHint("Nice catch. Tap the disc one more time.");
+                        hud.setHint(FETCH_REQUIRED - progress.fetchCount === 1 ? "Nice catch. Tap the disc one more time." : `Nice catch. ${FETCH_REQUIRED - progress.fetchCount} throws left.`);
                         disc.setInteractive({ cursor: "pointer" });
                         this.tweens.add({ targets: disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
                       }

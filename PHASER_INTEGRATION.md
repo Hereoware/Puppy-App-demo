@@ -34,7 +34,7 @@ Coming back to the page skips finished steps (fed: start at the park; both done:
 
 ## Study rules (unchanged)
 
-- 4 bites, 3 tugs or 2 throws, as before.
+- 4 bites, then 4 tugs or 4 throws (play matches feeding).
 - Completion still goes through `onFoodComplete` / `onActivityComplete` and then `completeInteraction(kind, 8000)`.
   The storage and day logic are unchanged.
 - Each finished task is also checked in to the server right away (`POST /api/participants/:id/tasks`).
