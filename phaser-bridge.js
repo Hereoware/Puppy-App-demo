@@ -60,7 +60,8 @@
   // ---------------------------------------------------------------------------
   const DOG_RIG = {
     size: { width: 240, height: 260 },
-    artScale: 4, // drawn PNGs at 960 x 1040 (art-source/ has the sheets they were cut from)
+    artScale: 4, // drawn PNGs at 960 x 1040 (art-source/ has the sheets they were cut from;
+    // head parts: 3/4 left-facing sheet 05, see art-source/tools/assemble_head_34.py)
     feet: { x: 120, y: 250 }, // stands on the floor here
     neck: { x: 120, y: 150 }, // the head turns around here
     layers: [
@@ -72,16 +73,16 @@
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
       { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [69.5, 69.8] },
-      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [170.5, 69.8] },
-      { key: "eyes", file: "eyes.png", inHead: true, pivot: [120, 89.2] },
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [60, 57] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [156, 60] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [95.8, 81.2] },
       { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [120, 133.7], headTop: [120, 45.8] },
+    anchors: { mouth: [88.2, 144], headTop: [117, 33.6] },
   };
 
   function getPhaser() {
@@ -335,9 +336,12 @@
       spring(lag, -clamp((va - prev.va) / dt, -6000, 6000) * 0.25, dt);
       Object.assign(prev, { y, vy, angle: head.angle, va });
 
+      // The head is turned 3/4 to the left: the far (left) ear moves less, and
+      // both stay within a range where nothing behind them shows.
       const sway = 2.5 * Math.sin(clock * Math.PI * 2 / 4.2);
-      parts.earLeft.angle = sway + pose.flap + flop.x + lag.x;
-      parts.earRight.angle = -sway - pose.flap - flop.x + lag.x;
+      const swing = sway + pose.flap + flop.x;
+      parts.earLeft.angle = clamp((swing + lag.x) * 0.6, -7, 7);
+      parts.earRight.angle = clamp(-swing + lag.x, -11, 11);
     }
     scene.events.on("update", frame);
     dog.once("destroy", () => scene.events.off("update", frame));
