@@ -246,7 +246,7 @@
     const faceGlow = scene.add.ellipse(6, -8, 44, 34, palette.dogFurLight, 0.48);
     const muzzle = scene.add.ellipse(16, 20, 52, 34, palette.dogFurLight);
     const nose = scene.add.ellipse(24, 12, 16, 10, palette.nose);
-    const mouthLine = scene.add.arc(18, 24, 12, 10, 14, 162, false, palette.nose).setLineWidth(2, palette.nose);
+    const mouthLine = scene.add.arc(18, 24, 12, 10, 14, 162, false, palette.nose).setStrokeStyle(2, palette.nose);
     const tongue = scene.add.ellipse(16, 32, 12, 16, palette.tongue).setVisible(false);
     const eyeLeft = scene.add.circle(-8, -4, 4.5, palette.eye);
     const eyeRight = scene.add.circle(20, -2, 4.5, palette.eye);
@@ -703,6 +703,7 @@
           this.tweens.add({ targets: tray, y: "-=5", duration: 1500, yoyo: true, repeat: -1, ease: "Sine.InOut" });
         this.tweens.add({ targets: activityIsTug ? rope : disc, y: "+=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.InOut" });
         refreshProgress();
+
         };
 
         const completePlay = () => {
@@ -874,6 +875,15 @@
         }
 
         refreshProgress();
+
+        // Keep the HTML fallback visible until Phaser has finished creating
+        // the scene. A startup error therefore leaves usable content visible.
+        const mount = detail.mount;
+        if (mount?.isConnected && this.sys.isActive()) {
+          mount.dataset.phaserPending = "false";
+          mount.classList.add("is-phaser-ready");
+          mount.closest(".activity-screen")?.classList.add("has-phaser-scene");
+        }
       }
     };
   }
@@ -888,6 +898,10 @@
     const width = Math.max(340, Math.round(mount.clientWidth || 560));
     const height = Math.max(760, Math.round(width * 1.66));
     const palette = makePalette(detail.trial);
+
+    mount.dataset.phaserPending = "true";
+    mount.classList.remove("is-phaser-ready");
+    mount.closest(".activity-screen")?.classList.remove("has-phaser-scene");
 
     const game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -906,9 +920,6 @@
       },
     });
 
-    mount.dataset.phaserPending = "false";
-    mount.classList.add("is-phaser-ready");
-    mount.closest(".activity-screen")?.classList.add("has-phaser-scene");
     ACTIVE.game = game;
     ACTIVE.mount = mount;
     window.__puppyPendingPhaserDetail = null;
