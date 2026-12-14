@@ -951,7 +951,7 @@
   function createRopeToy(scene, x, y, palette) {
     const rope = scene.add.container(x, y);
     rope.add(art(scene, 0, 0, "prop:rope", 0.85));
-    rope.setSize(112, 60);
+    rope.setSize(150, 90); // bigger than the picture: easy to grab with a finger
     rope.setInteractive({ cursor: "grab" });
     return rope;
   }
@@ -1555,6 +1555,16 @@
         });
 
         if (activityIsTug) {
+          // While a finger holds the rope the page must not scroll: a pull is
+          // rarely perfectly sideways, and the phone would otherwise take the
+          // gesture as a scroll and the rope would not move.
+          let holdingRope = false;
+          rope.on("pointerdown", () => { holdingRope = true; });
+          this.input.on("pointerup", () => { holdingRope = false; });
+          const canvas = this.game.canvas;
+          const keepOnRope = (event) => { if (holdingRope && event.cancelable) event.preventDefault(); };
+          canvas.addEventListener("touchmove", keepOnRope, { passive: false });
+          this.events.once("shutdown", () => canvas.removeEventListener("touchmove", keepOnRope));
           this.input.on("dragstart", (pointer, gameObject) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
             this.tweens.killTweensOf(rope);
