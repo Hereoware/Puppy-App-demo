@@ -13,10 +13,13 @@ OUT = os.path.join(ROOT, "build", "out34") + "/"
 os.makedirs(OUT, exist_ok=True)
 K, CW, CH = 4, 960, 1040
 
-S_H = 0.50                    # rig units per head pixel (head size)
-CHIN_Y = 148                  # rig y of the chin (head pixel y=200): where the head meets the body
-HEAD_X, HEAD_TOP = 145, CHIN_Y - 200 * S_H   # head pixel x=145 sits on the body centre
-hu = lambda hx, hy: (round(120 + (hx - HEAD_X) * S_H, 1), round(HEAD_TOP + hy * S_H, 1))
+# Proportions follow the full sitting reference (sheet 04): head about 0.63x
+# the height from chin to paws, chin at the collar, head a little left of the body.
+S_H = 0.48                    # rig units per head pixel (head size)
+CHIN_Y = 104                  # rig y of the chin (head pixel y=200)
+CENTRE_X = 128                # rig x under the head's centre (head pixel x=145)
+HEAD_X, HEAD_TOP = 145, CHIN_Y - 200 * S_H
+hu = lambda hx, hy: (round(CENTRE_X + (hx - HEAD_X) * S_H, 1), round(HEAD_TOP + hy * S_H, 1))
 
 
 def rgba(name):

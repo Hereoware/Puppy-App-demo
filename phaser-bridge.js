@@ -63,7 +63,7 @@
     artScale: 4, // drawn PNGs at 960 x 1040 (art-source/ has the sheets they were cut from;
     // head parts: 3/4 left-facing sheet 05, see art-source/tools/assemble_head_34.py)
     feet: { x: 120, y: 250 }, // stands on the floor here
-    neck: { x: 120, y: 150 }, // the head turns around here
+    neck: { x: 124, y: 100 }, // the head turns around here (under the chin)
     layers: [
       { key: "tail", file: "tail.png", pivot: [192, 226] },
       { key: "body", file: "body.png" },
@@ -73,16 +73,16 @@
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
       { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [70, 70.5] },
-      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [150, 73] },
-      { key: "eyes", file: "eyes.png", inHead: true, pivot: [99.8, 90.7] },
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [80, 29.6] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [156.8, 32] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [108.6, 49] },
       { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [93.5, 143], headTop: [117.5, 51] },
+    anchors: { mouth: [102.6, 99.2], headTop: [125.6, 10.9] },
   };
 
   function getPhaser() {
