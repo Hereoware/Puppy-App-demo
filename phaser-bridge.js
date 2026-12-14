@@ -1571,19 +1571,20 @@
             rope.y = ropeStart.y;
             rope.setScale(1.05);
           });
-          this.input.on("drag", (pointer, gameObject, dragX) => {
+          this.input.on("drag", (pointer, gameObject, dragX, dragY) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
-            // Left or right both count: the rope moves up to 84 px either way (on screen).
+            // Left or right up to 84 px, and it can be lifted up to 70 px off the ground.
             rope.x = clamp(dragX, Math.max(width * 0.06, ropeStart.x - 84), Math.min(width * 0.94 - 80, ropeStart.x + 84));
+            rope.y = clamp(dragY, ropeStart.y - 70, ropeStart.y + 8);
             const pull = rope.x - ropeStart.x;
             dog.pull(pull / 8); // the head is pulled the way the rope goes
           });
           this.input.on("dragend", (pointer, gameObject) => {
             if (gameObject !== rope || !flags.fed || flags.played) return;
             rope.setScale(1);
-            const pull = Math.abs(rope.x - ropeStart.x);
+            const pull = Math.hypot(rope.x - ropeStart.x, rope.y - ropeStart.y); // sideways, up, or both
             dog.pull(0);
-            this.tweens.add({ targets: rope, x: ropeStart.x, duration: 180, ease: "Quad.Out" });
+            this.tweens.add({ targets: rope, x: ropeStart.x, y: ropeStart.y, duration: 220, ease: "Quad.In" }); // drops back to the ground
             if (pull >= 52) {
               progress.tugCount += 1;
               animatePetReaction(this, dog, palette, "tug");
