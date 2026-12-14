@@ -293,7 +293,8 @@
       lean: 0,     // head pulled by the tug rope (degrees)
       idleTilt: 0, // slow curious head tilts while nothing else happens
     };
-    const gaze = { tilt: 0, eyes: 0, toTilt: 0, toEyes: 0 };
+    const gaze = { tilt: 0, eyes: 0, shift: 0, toTilt: 0, toEyes: 0, toShift: 0 };
+    const restHeadX = head.x;
     const flop = { x: 0, v: 0 };  // ears swing out / in when the body goes up / down
     const lag = { x: 0, v: 0 };   // ears trail behind a head turn
     const prev = { y: null, vy: 0, angle: 0, va: 0 };
@@ -315,11 +316,13 @@
       const follow = 1 - Math.exp(-dt * 9);
       gaze.tilt += (gaze.toTilt - gaze.tilt) * follow;
       gaze.eyes += (gaze.toEyes - gaze.eyes) * follow;
+      gaze.shift += (gaze.toShift - gaze.shift) * follow;
 
       rig.y = -pose.hop;
       rig.scaleY = scale * (1 + (breathe * 0.009) - pose.squash);
       rig.scaleX = scale * (1 + (pose.squash * 0.55));
       head.y = restHeadY + pose.dip + (breathe * 0.6);
+      head.x = restHeadX + gaze.shift;
       head.angle = pose.tilt + pose.idleTilt + pose.lean + gaze.tilt;
       EYES.forEach((key) => { parts[key].x = eyeBaseX[key] + gaze.eyes; });
       parts.legLeft.y = legY.left - pose.pawL;
@@ -548,8 +551,11 @@
       // (the head eases there over a few frames instead of snapping)
       look(x) {
         const dx = x == null ? 0 : x - worldPoint(head, 0, 0).x;
-        gaze.toTilt = clamp(dx / 7, -14, 14);
-        gaze.toEyes = clamp(dx / 22, -5, 5);
+        // The whole face turns (tilt + a small shift); the eyes add only a
+        // little on top, so they stay with the face instead of sliding off it.
+        gaze.toTilt = clamp(dx / 9, -10, 10);
+        gaze.toShift = clamp(dx / 40, -3, 3);
+        gaze.toEyes = clamp(dx / 80, -1.2, 1.2);
       },
       // Head pulled by the tug rope (degrees); pull(0) lets go.
       pull(angle) {
