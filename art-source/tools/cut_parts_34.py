@@ -104,3 +104,44 @@ for variant, part_name in [("laugh", "mouth-open"), ("tongue", "tongue")]:
     place[part_name] = {"x": bx0, "y": by1 - part.shape[0] * s, "scale": s, "box": [bx0, by0, bx1, by1]}
     print(part_name, "diff box", [round(v, 1) for v in (bx0, by0, bx1, by1)], "scale", round(s, 3))
 json.dump(place, open(OUT + "place.json", "w"), indent=1)
+
+
+def lower_face(variant, name):
+    """The finished expression's lower face, redrawn onto the head's pixel grid,
+    kept only where it differs from the plain head (soft edges). Used instead of
+    pasting the small mouth piece, so no cut edges or old smile line show."""
+    from scipy import ndimage as ndi
+    x0, y0, x1, y1 = VARIANTS[variant]
+    region = img[y0:y1, x0:x1].astype(np.float32)
+    hs, hsc, hx, hy = match(parts["head"], region, np.arange(0.50, 0.75, 0.005))
+    head = parts["head"]
+    H, W = head.shape[:2]
+    M = np.float32([[hsc, 0, hx], [0, hsc, hy]])
+    warped = cv2.warpAffine(region, M, (W, H), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_CUBIC,
+                            borderMode=cv2.BORDER_REPLICATE)
+    d = np.abs(warped - head[..., :3].astype(np.float32)).sum(-1) * (head[..., 3] > 200)
+    m = cv2.GaussianBlur(d, (0, 0), 2) > 70
+    m[:150] = False
+    lab, n = ndi.label(ndi.binary_closing(m, iterations=4))
+    m = lab == (np.argmax(ndi.sum(m, lab, range(1, n + 1))) + 1)
+    m = ndi.binary_fill_holes(ndi.binary_dilation(m, iterations=9))
+    soft = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 3.5)
+    soft *= np.clip((np.arange(H)[:, None] - 146) / 10.0, 0, 1)      # never over the nose
+    # The expression's own outline (an open jaw drops below the closed head's outline):
+    # paper colour, reached from the border, is outside.
+    paper = np.median(np.concatenate([region[:3].reshape(-1, 3), region[-3:].reshape(-1, 3)]), axis=0)
+    passable = np.sqrt(((warped - paper) ** 2).sum(-1)) < 26
+    lab2, _ = ndi.label(passable)
+    border = set(np.unique(np.concatenate([lab2[0], lab2[-1], lab2[:, 0], lab2[:, -1]]))) - {0}
+    inside = ~np.isin(lab2, list(border))
+    inside = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 0.8)
+    alpha = soft * np.maximum(inside, head[..., 3] / 255.0 * (np.arange(H)[:, None] < 200))
+    out = np.dstack([np.clip(warped, 0, 255), alpha * 255]).astype(np.uint8)
+    Image.fromarray(out).save(OUT + "cut-" + name + "-face.png")
+    place[name + "-face"] = {"x": 0, "y": 0, "scale": 1.0}
+    print(name, "lower face from", variant, "scale", round(hsc, 3))
+
+
+lower_face("laugh", "mouth-open")
+lower_face("tongue", "tongue")
+json.dump(place, open(OUT + "place.json", "w"), indent=1)

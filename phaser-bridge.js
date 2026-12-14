@@ -246,7 +246,8 @@
 
     // Expression groups: only one picture per group is visible.
     const EYES = ["eyes", "eyesHappy", "eyesWide", "eyesClosed"].filter((key) => parts[key]);
-    const MOUTHS = ["mouthOpen", "mouthChew"].filter((key) => parts[key]);
+    // The tongue picture is a whole mouth too, so only one mouth shows at a time.
+    const MOUTHS = ["mouthOpen", "mouthChew", "tongue"].filter((key) => parts[key]);
     const showOnly = (group, key) => group.forEach((name) => parts[name].setVisible(name === key));
 
     // ?rig=1 in the address: show pivots (red), neck/feet (green), anchors (blue).
@@ -442,9 +443,7 @@
       setEyes("eyesHappy", ms);
     }
     function tongue(ms) {
-      if (!parts.tongue) return;
-      parts.tongue.setVisible(true);
-      later("tongue", ms, () => parts.tongue.setVisible(false));
+      setMouth("tongue", ms);
     }
     function wagFaster(ms, speed = 3.2) {
       tailTween.timeScale = speed;
@@ -459,7 +458,6 @@
         flapEars(10, 1);
         happyFace(800);
         setMouth("mouthOpen", 500);
-        tongue(500);
         wagFaster(900);
       },
       // Head dips with each chew.
@@ -485,7 +483,6 @@
         paws(6, 1, 110);
         flapEars(14, 1);
         happyFace(700);
-        setMouth("mouthOpen", 600);
         tongue(600);
         wagFaster(1000);
       },
@@ -495,7 +492,6 @@
         paws(5, 2, 110);
         flapEars(12, 2);
         setEyes("eyesWide", 1800);
-        setMouth("mouthOpen", 1400);
         tongue(1400);
         wagFaster(1800, 4);
       },
@@ -506,7 +502,6 @@
         flapEars(16, 2);
         happyFace(1300);
         setMouth("mouthOpen", 1100);
-        tongue(1100);
         wagFaster(1500, 4);
       },
     };
@@ -516,7 +511,8 @@
       dog,
       rig,
       head,
-      tongue: parts.tongue || { setVisible() { return this; } }, // optional layer
+      // tongue.setVisible(true / false): shows the tongue mouth in place of any other mouth
+      tongue: { setVisible(on) { if (parts.tongue) showOnly(MOUTHS, on ? "tongue" : null); return this; } },
       tail: parts.tail,
       earLeft: parts.earLeft,
       earRight: parts.earRight,
