@@ -988,30 +988,19 @@
   }
 
   function createStatusHud(scene, width, height, palette, detail = {}) {
+    // Top bar: only the puppy's name and study day. (Coins, heart and level
+    // were game decoration the study does not use, so they are not shown.)
     const top = 12;
     const pillH = 40;
-    drawRoundedPanel(scene, 12, top, 88, pillH, pillH / 2, palette.bubble, 1, palette.bubbleBorder, 2);
-    scene.add.circle(33, top + pillH / 2, 12, 0xddbb72).setStrokeStyle(2, 0xb8954b);
-    text(scene, 33, top + pillH / 2, "$", { fontSize: "14px", fontStyle: "900", color: "#fff8df" }).setOrigin(0.5);
-    const coinValue = text(scene, 52, top + pillH / 2, "128", { fontSize: "14px", fontStyle: "800", color: colorHex(palette.text) }).setOrigin(0, 0.5);
-
-    const nameX = 108;
-    const nameW = width * 0.7 - nameX;
+    const nameW = Math.min(width - 24, 260);
+    const nameX = (width - nameW) / 2;
     drawRoundedPanel(scene, nameX, top, nameW, pillH, pillH / 2, palette.bubble, 1, palette.bubbleBorder, 2);
-    const title = text(scene, nameX + nameW / 2, top + pillH / 2, detail.puppyName ? `${detail.puppyName} · Day ${detail.studyDay || 1}` : `Golden Retriever · Day ${detail.studyDay || 1}`, {
+    const title = text(scene, width / 2, top + pillH / 2, detail.puppyName ? `${detail.puppyName} · Day ${detail.studyDay || 1}` : `Golden Retriever · Day ${detail.studyDay || 1}`, {
       fontSize: "14px",
       fontStyle: "800",
       color: colorHex(palette.text),
     }).setOrigin(0.5);
     if (title.width > nameW - 20) title.setScale((nameW - 20) / title.width);
-
-    const barX = width * 0.7 + 30;
-    const barW = width - barX - 12;
-    art(scene, width * 0.7 + 15, top + pillH / 2, "prop:heart", 0.75);
-    drawRoundedPanel(scene, barX, top + 8, barW, pillH - 16, (pillH - 16) / 2, 0x8a6d64, 0.85);
-    const progressFill = drawRoundedPanel(scene, 0, 0, barW - 6, pillH - 22, (pillH - 22) / 2, palette.progressFill, 1);
-    progressFill.setPosition(barX + 3, top + 11);
-    const progressLabel = text(scene, barX + barW / 2, top + pillH / 2, "LV 2", { fontSize: "11px", fontStyle: "900", color: "#fff7ea" }).setOrigin(0.5);
 
     const hintY = height - 142;
     const bubble = drawRoundedPanel(scene, 14, hintY, width - 28, 48, 18, palette.bubble, 0.97, palette.bubbleBorder, 2);
@@ -1023,15 +1012,9 @@
     }).setOrigin(0.5);
 
     return {
-      progressFill,
-      progressLabel,
       bubble,
       hint,
-      updateProgress(value) {
-        progressFill.scaleX = clamp(value, 0.08, 1);
-        progressLabel.setText(`LV ${1 + Math.round(clamp(value, 0, 1) * 2)}`);
-        coinValue.setText(String(128 + Math.round(clamp(value, 0, 1) * 12)));
-      },
+      updateProgress() {}, // no level or coins on screen any more
       setHint(message) {
         hint.setText(message);
       },
