@@ -73,16 +73,16 @@
       { key: "mouthOpen", file: "mouth-open.png", inHead: true, hidden: true },
       { key: "mouthChew", file: null, inHead: true, hidden: true },
       { key: "tongue", file: "tongue.png", inHead: true, hidden: true },
-      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [60, 57] },
-      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [156, 60] },
-      { key: "eyes", file: "eyes.png", inHead: true, pivot: [95.8, 81.2] },
+      { key: "earLeft", file: "ear-left.png", inHead: true, pivot: [70, 70.5] },
+      { key: "earRight", file: "ear-right.png", inHead: true, pivot: [150, 73] },
+      { key: "eyes", file: "eyes.png", inHead: true, pivot: [99.8, 90.7] },
       { key: "eyesHappy", file: "eyes-happy.png", inHead: true, hidden: true },
       { key: "eyesWide", file: null, inHead: true, hidden: true },
       { key: "eyesClosed", file: null, inHead: true, hidden: true },
     ],
     // Points other things attach to: food flies to the mouth, the disc is
     // carried in the mouth, hearts rise from the top of the head.
-    anchors: { mouth: [88.2, 144], headTop: [117, 33.6] },
+    anchors: { mouth: [93.5, 143], headTop: [117.5, 51] },
   };
 
   function getPhaser() {
