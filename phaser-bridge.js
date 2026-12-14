@@ -246,7 +246,13 @@
 
     // Expression groups: only one picture per group is visible.
     const EYES = ["eyes", "eyesHappy", "eyesWide", "eyesClosed"].filter((key) => parts[key]);
-    const MOUTHS = ["mouthOpen", "mouthChew"].filter((key) => parts[key]);
+    // Open mouth and tongue are whole faces (art-source/tools/assemble_head_34.py):
+    // the plain face hides while one shows, so only one mouth is ever drawn.
+    const MOUTHS = ["mouthOpen", "mouthChew", "tongue"].filter((key) => parts[key]);
+    const showMouth = (key) => {
+      showOnly(MOUTHS, key);
+      parts.face?.setVisible(!key || !parts[key]);
+    };
     const showOnly = (group, key) => group.forEach((name) => parts[name].setVisible(name === key));
 
     // ?rig=1 in the address: show pivots (red), neck/feet (green), anchors (blue).
@@ -426,25 +432,23 @@
     }
     function setMouth(key, ms) {
       if (!parts[key]) return;
-      showOnly(MOUTHS, key);
-      later("mouth", ms, () => showOnly(MOUTHS, null));
+      showMouth(key);
+      later("mouth", ms, () => showMouth(null));
     }
     function chew(ms) {
       if (!MOUTHS.length) return;
       let flip = 0;
       const timer = scene.time.addEvent({ delay: 110, repeat: Math.max(0, Math.floor(ms / 110) - 1), callback: () => {
         flip += 1;
-        showOnly(MOUTHS, flip % 2 ? (parts.mouthChew ? "mouthChew" : null) : (parts.mouthOpen ? "mouthOpen" : null));
+        showMouth(flip % 2 ? (parts.mouthChew ? "mouthChew" : null) : (parts.mouthOpen ? "mouthOpen" : null));
       } });
-      later("mouth", ms, () => { timer.remove(false); showOnly(MOUTHS, null); });
+      later("mouth", ms, () => { timer.remove(false); showMouth(null); });
     }
     function happyFace(ms) {
       setEyes("eyesHappy", ms);
     }
     function tongue(ms) {
-      if (!parts.tongue) return;
-      parts.tongue.setVisible(true);
-      later("tongue", ms, () => parts.tongue.setVisible(false));
+      setMouth("tongue", ms);
     }
     function wagFaster(ms, speed = 3.2) {
       tailTween.timeScale = speed;
@@ -459,7 +463,6 @@
         flapEars(10, 1);
         happyFace(800);
         setMouth("mouthOpen", 500);
-        tongue(500);
         wagFaster(900);
       },
       // Head dips with each chew.
@@ -485,7 +488,6 @@
         paws(6, 1, 110);
         flapEars(14, 1);
         happyFace(700);
-        setMouth("mouthOpen", 600);
         tongue(600);
         wagFaster(1000);
       },
@@ -495,7 +497,6 @@
         paws(5, 2, 110);
         flapEars(12, 2);
         setEyes("eyesWide", 1800);
-        setMouth("mouthOpen", 1400);
         tongue(1400);
         wagFaster(1800, 4);
       },
@@ -506,7 +507,6 @@
         flapEars(16, 2);
         happyFace(1300);
         setMouth("mouthOpen", 1100);
-        tongue(1100);
         wagFaster(1500, 4);
       },
     };
@@ -516,7 +516,8 @@
       dog,
       rig,
       head,
-      tongue: parts.tongue || { setVisible() { return this; } }, // optional layer
+      // tongue.setVisible(true / false): the tongue face in place of any other mouth
+      tongue: { setVisible(on) { if (parts.tongue) showMouth(on ? "tongue" : null); return this; } },
       tail: parts.tail,
       earLeft: parts.earLeft,
       earRight: parts.earRight,
