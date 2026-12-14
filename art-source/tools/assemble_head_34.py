@@ -108,12 +108,9 @@ neck[..., :3] = cv2.GaussianBlur(neck[..., :3], (0, 0), 1.2)  # soft, so no seco
 place(neck, 0, 0).save(OUT + "neck.png")
 
 P = json.load(open(SRC + "place.json"))
-for name in ("eyes", "eyes-happy"):
+for name in ("eyes", "eyes-happy", "mouth-open", "tongue"):
     p = P[name]
     place(rgba(name), p["x"], p["y"], p["scale"]).save(OUT + name + ".png")
-# Mouths: the whole lower face from the finished expression (cut_parts_34.lower_face)
-for name in ("mouth-open", "tongue"):
-    place(rgba(name + "-face"), 0, 0).save(OUT + name + ".png")
 
 e = P["eyes"]
 eye_part = rgba("eyes")
