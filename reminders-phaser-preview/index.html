@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff7ed" />
+  <link rel="stylesheet" href="../styles.css" />
+  <script src="phaser-bridge.js" defer></script>
+  <title>Puppy Day · reminders-update Phaser</title>
+  <style>
+    body{padding:16px 12px 36px}
+    .branch-preview{width:min(100%,620px);margin:0 auto}
+    .branch-preview-header{text-align:center;padding:8px 0 14px}
+    .branch-preview-header h1{margin:0;font-size:clamp(1.5rem,6vw,2rem)}
+    .branch-preview-header p{color:var(--muted);line-height:1.5}
+    .branch-preview-modes{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+    .branch-preview-modes a{padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;font-weight:700}
+    .branch-preview-modes a[aria-current="page"]{background:var(--peach);border-color:#f3c6af}
+    .branch-preview-status{text-align:center;min-height:24px;color:var(--muted)}
+    .branch-preview-continue{display:block;width:min(100%,560px);margin:12px auto}
+    .branch-preview-note{text-align:center;color:var(--muted);font-size:.82rem}
+    .phaser-scene-mount{touch-action:pan-y}
+  </style>
+</head>
+<body>
+  <main class="branch-preview activity-screen">
+    <header class="branch-preview-header">
+      <p class="eyebrow">Phaser scene from reminders-update</p>
+      <h1 id="preview-title">Puppy Playroom</h1>
+      <p id="preview-description">Interactive animation preview. No participant account is used.</p>
+      <nav class="branch-preview-modes" aria-label="Choose animation">
+        <a href="phaser2.html?environment=park&amp;activity=tug">Phaser 2.0 · Environment</a>
+        <a id="carrot-tug" href="?t=1&amp;a=1">Carrot + Tug</a>
+        <a id="fish-fetch" href="?t=0&amp;a=0">Fish + Fetch</a>
+      </nav>
+    </header>
+    <div id="phaser-scene-mount" class="phaser-scene-mount" data-phaser-pending="true" aria-label="Interactive Phaser puppy scene">
+      <div id="preview-loading" class="daily-scene" style="padding:32px;text-align:center;color:#8a7565">Loading the reminders-update Phaser scene…</div>
+    </div>
+    <p id="preview-status" class="branch-preview-status" aria-live="polite">Loading Phaser and the playroom…</p>
+    <button id="preview-continue" class="button button-primary branch-preview-continue" type="button" disabled>Continue</button>
+    <p class="branch-preview-note">Standalone preview of the branch animation; study responses are not saved.</p>
+  </main>
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const t = Number(params.get("t") ?? 1) === 1 ? 1 : 0;
+    const a = Number(params.get("a") ?? 1) === 1 ? 1 : 0;
+    const e = Number(params.get("e") ?? 6);
+    const food = t ? "Carrot" : "Fish";
+    const activity = a ? "Tug" : "Fetch";
+    const mount = document.querySelector("#phaser-scene-mount");
+    const status = document.querySelector("#preview-status");
+    const continueButton = document.querySelector("#preview-continue");
+    let fed = false;
+    let played = false;
+
+    document.querySelector("#preview-title").textContent = `${food} + ${activity}`;
+    document.querySelector("#preview-description").textContent = `Branch animation: ${food.toLowerCase()} feeding followed by ${activity.toLowerCase()} play.`;
+    document.querySelector(`#${t ? "carrot-tug" : "fish-fetch"}`).setAttribute("aria-current", "page");
+
+    function updateStatus() {
+      status.textContent = fed && played
+        ? "Both interactions are complete. Continue is ready."
+        : fed
+          ? "Feeding is complete. Try the play activity in the scene."
+          : played
+            ? "Play is complete. Try feeding the puppy in the scene."
+            : `Use the scene controls to feed, then play ${a ? "tug" : "fetch"}.`;
+      continueButton.disabled = !(fed && played);
+    }
+
+    continueButton.addEventListener("click", () => {
+      status.textContent = "Preview complete. Refresh to replay this combination.";
+    });
+
+    function startPreview(attempt = 0) {
+      const bridge = window.PuppyPhaserBridge;
+      if (!bridge?.start) {
+        if (attempt < 40) return setTimeout(() => startPreview(attempt + 1), 100);
+        status.textContent = "The Phaser bridge did not load. Check the browser console.";
+        return;
+      }
+      bridge.start({
+        mount,
+        trial: { t, a, e },
+        puppyName: "Lily",
+        studyDay: 2,
+        foodLabel: food,
+        activityLabel: a ? "Tug of war" : "Fetch",
+        onFoodComplete() { fed = true; updateStatus(); },
+        onActivityComplete() { played = true; updateStatus(); },
+      });
+      setTimeout(() => {
+        if (mount.dataset.phaserPending === "false") document.querySelector("#preview-loading")?.remove();
+        else if (mount.querySelector("canvas")) document.querySelector("#preview-loading")?.remove();
+      }, 1200);
+      setTimeout(() => {
+        if (!mount.querySelector("canvas")) status.textContent = "Phaser or scene assets did not load. Check the network tab and console.";
+      }, 12000);
+    }
+
+    startPreview();
+  </script>
+</body>
+</html>

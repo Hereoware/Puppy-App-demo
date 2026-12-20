@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff7ed" />
+  <link rel="stylesheet" href="../styles.css" />
+  <script src="phaser2-bridge.js" defer></script>
+  <title>Puppy Day · Phaser 2.0</title>
+  <style>
+    body{padding:16px 12px 36px}.branch-preview{width:min(100%,620px);margin:0 auto}.branch-preview-header{text-align:center;padding:8px 0 14px}.branch-preview-header h1{margin:0;font-size:clamp(1.5rem,6vw,2rem)}.branch-preview-header p{color:var(--muted);line-height:1.5}.preview-switches{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}.preview-switches a{padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;font-weight:700}.preview-switches a[aria-current="page"]{background:var(--peach);border-color:#f3c6af}.preview-status{text-align:center;min-height:24px;color:var(--muted)}.preview-note{text-align:center;color:var(--muted);font-size:.82rem}.phaser-scene-mount{touch-action:pan-y}
+  </style>
+</head>
+<body>
+  <main class="branch-preview activity-screen">
+    <header class="branch-preview-header">
+      <p class="eyebrow">Phaser 2.0 · Environment + Activity</p>
+      <h1 id="scene-title">Park + Tug</h1>
+      <p>Environment and activity are display factors here. Their causal roles and strengths are assigned separately by the study backend.</p>
+      <nav class="preview-switches" aria-label="Choose version">
+        <a href="index.html?t=1&amp;a=1">Phaser 1.0 · Food</a>
+        <a href="phaser2.html?environment=park&amp;activity=tug" aria-current="page">Phaser 2.0 · Park</a>
+        <a href="phaser2.html?environment=beach&amp;activity=tug">Beach</a>
+      </nav>
+      <nav class="preview-switches" aria-label="Choose activity">
+        <a id="tug-link" href="#">Tug</a><a id="fetch-link" href="#">Fetch</a>
+      </nav>
+    </header>
+    <div id="phaser-scene-mount" class="phaser-scene-mount" data-phaser-pending="true" aria-label="Interactive Phaser environment and puppy scene"></div>
+    <p id="preview-status" class="preview-status" aria-live="polite">Loading Phaser 2.0…</p>
+    <p class="preview-note">Standalone visual preview. No participant trial or study response is saved.</p>
+  </main>
+  <script>
+    (() => {
+      const q=new URLSearchParams(location.search);
+      const environment=q.has("environment")?(q.get("environment")==="beach"?"beach":"park"):(Math.random()<.5?"park":"beach");
+      const activity=q.has("activity")?(q.get("activity")==="fetch"?"fetch":"tug"):(Math.random()<.5?"tug":"fetch");
+      document.querySelector("#scene-title").textContent=`${environment[0].toUpperCase()+environment.slice(1)} + ${activity==="tug"?"Tug":"Fetch"}`;
+      document.querySelector("#tug-link").href=`?environment=${environment}&activity=tug`;
+      document.querySelector("#fetch-link").href=`?environment=${environment}&activity=fetch`;
+      document.querySelector("#tug-link").setAttribute("aria-current",activity==="tug"?"page":"false");
+      document.querySelector("#fetch-link").setAttribute("aria-current",activity==="fetch"?"page":"false");
+      window.PUPPY_PHASER2_CONFIG={environment,activity,puppyName:"Lily",energy:Number(q.get("e")??6)};
+    })();
+  </script>
+</body>
+</html>

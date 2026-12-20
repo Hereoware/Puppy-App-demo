@@ -7,7 +7,7 @@
     "db:studio": "npm --prefix backend run db:studio",
     "emulators:first-run": "firebase emulators:start --project demo-puppy-study --only auth,firestore,functions --export-on-exit=.emulator-data",
     "emulators": "firebase emulators:start --project demo-puppy-study --only auth,firestore,functions --import=.emulator-data --export-on-exit=.emulator-data",
-    "serve": "py -m http.server 8000"
+    "serve": "node local-preview.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.10.0",
